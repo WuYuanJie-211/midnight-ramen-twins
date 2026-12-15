@@ -102,16 +102,27 @@ function sfxClear() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, 'sin
 
 function diffAt(sceneIndex, x, y) {
   // A pick counts when it lands in a difference box grown by a small
-  // tolerance; the nearest centre wins if boxes ever compete.
+  // tolerance; the nearest centre wins if boxes ever compete. Unfound
+  // differences win over found ones, so a click in an overlap strip still
+  // finds the remaining difference; a click that only touches found boxes
+  // resolves to one of them and pick() treats it as already marked.
+  const found = state.found[sceneIndex];
   let best = null;
   let bestDist = Infinity;
+  let bestFound = null;
+  let bestFoundDist = Infinity;
   for (const d of SCENES[sceneIndex].diffs) {
     const pad = 12;
     if (x < d.x - pad || x > d.x + d.w + pad || y < d.y - pad || y > d.y + d.h + pad) continue;
     const dist = Math.hypot(x - (d.x + d.w / 2), y - (d.y + d.h / 2));
-    if (dist < bestDist) { bestDist = dist; best = d; }
+    if (found.has(d.id)) {
+      if (dist < bestFoundDist) { bestFoundDist = dist; bestFound = d; }
+    } else if (dist < bestDist) {
+      bestDist = dist;
+      best = d;
+    }
   }
-  return best;
+  return best ?? bestFound;
 }
 
 function registerFind(diff, panel) {
