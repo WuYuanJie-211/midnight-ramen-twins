@@ -1,0 +1,879 @@
+// main.js — Midnight Ramen Twins: engine, input, HUD, staging.
+//
+// Two near-identical pictures side by side; click either panel where they
+// differ. Seven differences per scene, three scenes, one continuous run:
+// the clock, combo, hints and misses carry across scenes, and the
+// settlement screen breaks the run down from the same numbers.
+
+import { PANEL_W, PANEL_H, SCENES, paintScene, rr, disc, ring } from './scenes.js';
+
+const VIEW_W = 1280;
+const VIEW_H = 480;
+const HUD_H = 64;
+const PANEL_X = [0, 660];
+const PANEL_Y = HUD_H;
+const COMBO_WINDOW = 15; // seconds between finds to keep the chain
+const MISS_PENALTY = 5; // seconds added per wrong click
+const BASE_POINTS = 60;
+const SCENE_BONUS = 200;
+const MAX_MULT = 5;
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const statusEl = document.getElementById('status');
+
+const state = {
+  mode: 'title', // title | play | settlement
+  scene: 0,
+  clock: 0,
+  sceneStart: 0,
+  sceneTimes: [],
+  found: [], // per scene: Map diffId -> {order, panel}
+  misses: 0,
+  hintsLeft: 3,
+  mult: 1,
+  bestMult: 1,
+  lastFindAt: -Infinity,
+  findPoints: 0,
+  bonusPoints: 0,
+  clicks: 0,
+  panels: [null, null],
+  toast: null, // {text, panel, x, y, age}
+  missFx: null, // {panel, x, y, age}
+  hintFx: null, // {diffId, age}
+  banner: null, // {text, age}
+  crosshair: { on: false, panel: 0, x: 310, y: 300 },
+  lens: { on: false, panel: 0, x: 0, y: 0 },
+  mouse: { x: 0, y: 0, down: false },
+  frozen: false, // screenshot staging freezes the clock
+};
+
+for (let i = 0; i < SCENES.length; i++) state.found.push(new Map());
+
+function fmtTime(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function totalFound() {
+  return state.found.reduce((n, m) => n + m.size, 0);
+}
+
+function sceneLeft() {
+  return SCENES[state.scene].diffs.length - state.found[state.scene].size;
+}
+
+function renderPanels(sceneIndex) {
+  state.panels = [0, 1].map((variant) => {
+    const c = document.createElement('canvas');
+    c.width = PANEL_W;
+    c.height = PANEL_H;
+    paintScene(c.getContext('2d'), sceneIndex, variant);
+    return c;
+  });
+}
+
+// ---- tiny synth: find chime, miss buzz, hint bell, scene-clear arpeggio ----
+let audioCtx = null;
+function tone(freq, dur, type, gain, when = 0) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audioCtx.currentTime + when;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g).connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + dur);
+  } catch (e) { /* audio is decoration; never break play */ }
+}
+function sfxFind(mult) { tone(660 + mult * 60, 0.16, 'sine', 0.12); tone(990 + mult * 60, 0.2, 'sine', 0.07, 0.05); }
+function sfxMiss() { tone(140, 0.22, 'sawtooth', 0.08); }
+function sfxHint() { tone(1180, 0.3, 'triangle', 0.09); }
+function sfxClear() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, 'sine', 0.1, i * 0.09)); }
+
+// ---- core rules -------------------------------------------------------------
+
+function diffAt(sceneIndex, x, y) {
+  // A pick counts when it lands in a difference box grown by a small
+  // tolerance; the nearest centre wins if boxes ever compete.
+  let best = null;
+  let bestDist = Infinity;
+  for (const d of SCENES[sceneIndex].diffs) {
+    const pad = 12;
+    if (x < d.x - pad || x > d.x + d.w + pad || y < d.y - pad || y > d.y + d.h + pad) continue;
+    const dist = Math.hypot(x - (d.x + d.w / 2), y - (d.y + d.h / 2));
+    if (dist < bestDist) { bestDist = dist; best = d; }
+  }
+  return best;
+}
+
+function registerFind(diff, panel) {
+  const foundHere = state.found[state.scene];
+  const order = foundHere.size + 1;
+  foundHere.set(diff.id, { order, panel });
+  state.mult = state.clock - state.lastFindAt <= COMBO_WINDOW ? Math.min(MAX_MULT, state.mult + 1) : 1;
+  state.lastFindAt = state.clock;
+  state.bestMult = Math.max(state.bestMult, state.mult);
+  const points = BASE_POINTS * state.mult;
+  state.findPoints += points;
+  state.toast = {
+    text: `+${points} ×${state.mult}`,
+    panel,
+    x: diff.x + diff.w / 2,
+    y: Math.max(26, diff.y - 14),
+    age: 0,
+  };
+  if (state.hintFx && state.hintFx.diffId === diff.id) state.hintFx = null;
+  sfxFind(state.mult);
+  statusEl.textContent = `Found ${order} of 7. ${sceneLeft()} remaining.`;
+  if (foundHere.size === SCENES[state.scene].diffs.length) completeScene();
+}
+
+function registerMiss(panel, x, y) {
+  state.misses++;
+  state.clock += MISS_PENALTY;
+  state.mult = Math.max(1, state.mult - 1);
+  state.missFx = { panel, x, y, age: 0 };
+  sfxMiss();
+  statusEl.textContent = `Not a difference. Plus ${MISS_PENALTY} seconds.`;
+}
+
+function pick(panel, x, y) {
+  if (state.mode !== 'play') return;
+  const diff = diffAt(state.scene, x, y);
+  if (diff && state.found[state.scene].has(diff.id)) return; // already marked: no penalty
+  state.clicks++;
+  if (diff) registerFind(diff, panel);
+  else registerMiss(panel, x, y);
+}
+
+function useHint() {
+  if (state.mode !== 'play' || state.hintsLeft <= 0) return;
+  const unfound = SCENES[state.scene].diffs.filter((d) => !state.found[state.scene].has(d.id));
+  if (unfound.length === 0) return;
+  state.hintsLeft--;
+  state.hintFx = { diffId: unfound[0].id, age: 0 };
+  sfxHint();
+  statusEl.textContent = `Hint used. ${state.hintsLeft} hints left.`;
+}
+
+function completeScene() {
+  state.sceneTimes.push(state.clock - state.sceneStart);
+  state.bonusPoints += SCENE_BONUS;
+  sfxClear();
+  if (state.scene < SCENES.length - 1) {
+    state.scene++;
+    state.sceneStart = state.clock;
+    state.mult = 1;
+    state.lastFindAt = -Infinity;
+    state.hintFx = null;
+    renderPanels(state.scene);
+    state.banner = { text: SCENES[state.scene].name, age: 0 };
+    statusEl.textContent = `${SCENES[state.scene].name}. Seven differences.`;
+  } else {
+    state.mode = 'settlement';
+    statusEl.textContent = `All 21 differences found in ${fmtTime(state.clock)}.`;
+  }
+}
+
+function startRun() {
+  state.mode = 'play';
+  state.scene = 0;
+  state.clock = 0;
+  state.sceneStart = 0;
+  state.sceneTimes = [];
+  state.found = SCENES.map(() => new Map());
+  state.misses = 0;
+  state.hintsLeft = 3;
+  state.mult = 1;
+  state.bestMult = 1;
+  state.lastFindAt = -Infinity;
+  state.findPoints = 0;
+  state.bonusPoints = 0;
+  state.clicks = 0;
+  state.toast = null;
+  state.missFx = null;
+  state.hintFx = null;
+  state.banner = { text: SCENES[0].name, age: 0 };
+  renderPanels(0);
+}
+
+// ---- input ------------------------------------------------------------------
+
+function toPanel(clientX, clientY) {
+  const r = canvas.getBoundingClientRect();
+  const x = ((clientX - r.left) / r.width) * VIEW_W;
+  const y = ((clientY - r.top) / r.height) * VIEW_H;
+  for (let p = 0; p < 2; p++) {
+    if (x >= PANEL_X[p] && x < PANEL_X[p] + PANEL_W && y >= PANEL_Y && y < PANEL_Y + PANEL_H) {
+      return { panel: p, x: x - PANEL_X[p], y: y - PANEL_Y, sx: x, sy: y };
+    }
+  }
+  return { panel: -1, x: 0, y: 0, sx: x, sy: y };
+}
+
+canvas.addEventListener('pointermove', (e) => {
+  const p = toPanel(e.clientX, e.clientY);
+  state.mouse.x = p.sx;
+  state.mouse.y = p.sy;
+  if (state.mouse.down && p.panel >= 0) {
+    state.lens.on = true;
+    state.lens.panel = p.panel;
+    state.lens.x = p.x;
+    state.lens.y = p.y;
+  }
+});
+
+canvas.addEventListener('pointerdown', (e) => {
+  const p = toPanel(e.clientX, e.clientY);
+  state.mouse.down = true;
+  if (state.mode === 'title') { startRun(); return; }
+  if (state.mode === 'settlement') { startRun(); return; }
+  if (p.panel >= 0) {
+    state.crosshair.on = false;
+    pick(p.panel, p.x, p.y);
+    state.lens.on = true;
+    state.lens.panel = p.panel;
+    state.lens.x = p.x;
+    state.lens.y = p.y;
+  }
+});
+
+window.addEventListener('pointerup', () => {
+  state.mouse.down = false;
+  state.lens.on = false;
+});
+
+window.addEventListener('keydown', (e) => {
+  if (state.mode === 'title' && (e.key === 'Enter' || e.key === ' ')) { startRun(); return; }
+  if (state.mode === 'settlement' && e.key === 'Enter') { startRun(); return; }
+  if (state.mode !== 'play') return;
+  const c = state.crosshair;
+  const step = e.shiftKey ? 3 : 14;
+  if (e.key.startsWith('Arrow')) {
+    c.on = true;
+    if (e.key === 'ArrowLeft') c.x -= step;
+    if (e.key === 'ArrowRight') c.x += step;
+    if (e.key === 'ArrowUp') c.y -= step;
+    if (e.key === 'ArrowDown') c.y += step;
+    c.x = Math.max(8, Math.min(PANEL_W - 8, c.x));
+    c.y = Math.max(8, Math.min(PANEL_H - 8, c.y));
+    e.preventDefault();
+  } else if (e.key === 'Tab') {
+    c.on = true;
+    c.panel = 1 - c.panel;
+    e.preventDefault();
+  } else if (e.key === 'Enter') {
+    if (c.on) pick(c.panel, c.x, c.y);
+  } else if (e.key === 'h' || e.key === 'H') {
+    useHint();
+  } else if (e.key === 'l' || e.key === 'L') {
+    state.lens.on = true;
+    state.lens.panel = c.on ? c.panel : 0;
+    state.lens.x = c.on ? c.x : PANEL_W / 2;
+    state.lens.y = c.on ? c.y : PANEL_H / 2;
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  if (e.key === 'l' || e.key === 'L') state.lens.on = false;
+});
+
+function fitCanvas() {
+  const scale = Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H);
+  canvas.style.width = `${Math.floor(VIEW_W * scale)}px`;
+  canvas.style.height = `${Math.floor(VIEW_H * scale)}px`;
+}
+window.addEventListener('resize', fitCanvas);
+fitCanvas();
+
+// ---- rendering ---------------------------------------------------------------
+
+function drawHud() {
+  ctx.fillStyle = '#10182c';
+  ctx.fillRect(0, 0, VIEW_W, HUD_H);
+  ctx.fillStyle = '#232f4d';
+  ctx.fillRect(0, HUD_H - 2, VIEW_W, 2);
+  ctx.textBaseline = 'middle';
+  // title + scene name
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#f3e5c3';
+  ctx.font = '700 17px Georgia, serif';
+  ctx.fillText('MIDNIGHT RAMEN TWINS', 16, 20);
+  ctx.fillStyle = '#9db2d4';
+  ctx.font = '13px Arial, sans-serif';
+  const sceneLabel = state.mode === 'settlement' ? 'Run complete' : SCENES[state.scene].name;
+  ctx.fillText(sceneLabel, 16, 44);
+  // found pips for this scene
+  const foundHere = state.mode === 'settlement' ? 7 : state.found[state.scene].size;
+  ctx.font = '700 12px Arial, sans-serif';
+  ctx.fillStyle = '#9db2d4';
+  ctx.fillText('FOUND', 330, 16);
+  for (let i = 0; i < 7; i++) {
+    const x = 338 + i * 24;
+    if (i < foundHere) {
+      ctx.fillStyle = '#37e08b';
+      disc(ctx, x, 38, 8);
+      ctx.strokeStyle = '#0d2b1c';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x - 4, 38);
+      ctx.lineTo(x - 1, 42);
+      ctx.lineTo(x + 5, 33);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = '#4d5f86';
+      ring(ctx, x, 38, 8, 2);
+    }
+  }
+  ctx.fillStyle = '#f3e5c3';
+  ctx.font = '700 16px Arial, sans-serif';
+  ctx.fillText(`${foundHere}/7`, 510, 38);
+  // remaining counter, the largest element in the bar
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffd98a';
+  ctx.font = '700 34px Arial, sans-serif';
+  const left = state.mode === 'settlement' ? 0 : sceneLeft();
+  ctx.fillText(`${left} LEFT`, 640, 33);
+  // timer
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#9db2d4';
+  ctx.font = '700 11px Arial, sans-serif';
+  ctx.fillText('TIME', 770, 15);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 25px "Courier New", monospace';
+  ctx.fillText(fmtTime(state.clock), 770, 40);
+  // combo chip (on the settlement card it reports the run's best chain)
+  const comboAlive = state.clock - state.lastFindAt <= COMBO_WINDOW;
+  const chipText = state.mode === 'settlement' ? `BEST ×${state.bestMult}` : `COMBO ×${state.mult}`;
+  ctx.fillStyle = comboAlive && state.mult > 1 ? '#b5524c' : '#2a3757';
+  rr(ctx, 872, 16, 118, 32, 16);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 17px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(chipText, 931, 33);
+  // hints as three lamps
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#9db2d4';
+  ctx.font = '700 11px Arial, sans-serif';
+  ctx.fillText('HINTS (H)', 1010, 15);
+  for (let i = 0; i < 3; i++) {
+    const x = 1020 + i * 26;
+    if (i < state.hintsLeft) {
+      ctx.fillStyle = '#ffe9b8';
+      disc(ctx, x, 38, 8);
+      ctx.fillStyle = 'rgba(255,233,184,0.25)';
+      disc(ctx, x, 38, 13);
+    } else {
+      ctx.strokeStyle = '#4d5f86';
+      ring(ctx, x, 38, 8, 2);
+    }
+  }
+  // misses
+  ctx.fillStyle = '#9db2d4';
+  ctx.font = '700 11px Arial, sans-serif';
+  ctx.fillText('MISSES', 1116, 15);
+  ctx.fillStyle = state.misses > 0 ? '#ff8a7a' : '#ffffff';
+  ctx.font = '700 25px Arial, sans-serif';
+  ctx.fillText(`${state.misses}`, 1116, 40);
+  ctx.fillStyle = '#9db2d4';
+  ctx.font = '12px Arial, sans-serif';
+  ctx.fillText(state.misses === 1 ? 'MISS' : 'MISSES', 1144, 42);
+  // total progress: 21 segments along the bar's foot
+  const total = totalFound();
+  for (let i = 0; i < 21; i++) {
+    ctx.fillStyle = i < total ? '#37e08b' : '#2a3757';
+    ctx.fillRect(16 + i * 59.4, HUD_H - 6, 54, 3);
+  }
+}
+
+function drawFoundMarkers(panel) {
+  const scene = SCENES[state.scene];
+  for (const d of scene.diffs) {
+    const rec = state.found[state.scene].get(d.id);
+    if (!rec) continue;
+    const cx = PANEL_X[panel] + d.x + d.w / 2;
+    const cy = PANEL_Y + d.y + d.h / 2;
+    const rx = d.w / 2 + 5;
+    const ry = d.h / 2 + 5;
+    const primary = rec.panel === panel;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(8,20,14,0.85)';
+    ctx.lineWidth = primary ? 6.5 : 4.5;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = primary ? '#37e08b' : 'rgba(55,224,139,0.65)';
+    ctx.lineWidth = primary ? 3.4 : 2.2;
+    ctx.stroke();
+    if (primary) {
+      const bx = cx + rx * 0.72;
+      const by = cy - ry * 0.78;
+      ctx.fillStyle = '#0d2b1c';
+      rr(ctx, bx - 17, by - 13, 34, 26, 13);
+      ctx.fill();
+      ctx.strokeStyle = '#37e08b';
+      ctx.lineWidth = 2;
+      rr(ctx, bx - 17, by - 13, 34, 26, 13);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 16px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`✓${rec.order}`, bx, by + 1);
+    }
+  }
+}
+
+function drawHintRing(panel) {
+  if (!state.hintFx) return;
+  const d = SCENES[state.scene].diffs.find((x) => x.id === state.hintFx.diffId);
+  if (!d) return;
+  const cx = PANEL_X[panel] + d.x + d.w / 2;
+  const cy = PANEL_Y + d.y + d.h / 2;
+  const pulse = 1 + 0.09 * Math.sin(state.hintFx.age * 6);
+  ctx.save();
+  ctx.setLineDash([9, 7]);
+  ctx.strokeStyle = 'rgba(255,217,138,0.9)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, (d.w / 2 + 12) * pulse, (d.h / 2 + 12) * pulse, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawMissFx() {
+  if (!state.missFx || state.missFx.age > 0.9) return;
+  const { panel, x, y, age } = state.missFx;
+  const alpha = 1 - age / 0.9;
+  const sx = PANEL_X[panel] + x;
+  const sy = PANEL_Y + y;
+  ctx.strokeStyle = `rgba(255,80,60,${alpha})`;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(sx - 15, sy - 15);
+  ctx.lineTo(sx + 15, sy + 15);
+  ctx.moveTo(sx + 15, sy - 15);
+  ctx.lineTo(sx - 15, sy + 15);
+  ctx.stroke();
+  ctx.fillStyle = `rgba(255,138,122,${alpha})`;
+  ctx.font = '700 19px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`+${MISS_PENALTY}s`, sx, sy - 28 - age * 14);
+}
+
+function drawToast() {
+  if (!state.toast || state.toast.age > 1.3) return;
+  const { text, panel, x, y, age } = state.toast;
+  const alpha = age < 0.9 ? 1 : 1 - (age - 0.9) / 0.4;
+  const sx = PANEL_X[panel] + x;
+  const sy = PANEL_Y + y - age * 22;
+  ctx.font = '700 24px Arial, sans-serif';
+  const w = ctx.measureText(text).width + 26;
+  ctx.fillStyle = `rgba(13,43,28,${0.88 * alpha})`;
+  rr(ctx, sx - w / 2, sy - 17, w, 34, 17);
+  ctx.fill();
+  ctx.strokeStyle = `rgba(55,224,139,${alpha})`;
+  ctx.lineWidth = 2;
+  rr(ctx, sx - w / 2, sy - 17, w, 34, 17);
+  ctx.stroke();
+  ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, sx, sy + 1);
+}
+
+function drawCrosshair() {
+  const c = state.crosshair;
+  if (!c.on) return;
+  const sx = PANEL_X[c.panel] + c.x;
+  const sy = PANEL_Y + c.y;
+  ctx.strokeStyle = 'rgba(8,14,26,0.8)';
+  ctx.lineWidth = 4.4;
+  ctx.beginPath();
+  ctx.moveTo(sx - 22, sy); ctx.lineTo(sx - 7, sy);
+  ctx.moveTo(sx + 7, sy); ctx.lineTo(sx + 22, sy);
+  ctx.moveTo(sx, sy - 22); ctx.lineTo(sx, sy - 7);
+  ctx.moveTo(sx, sy + 7); ctx.lineTo(sx, sy + 22);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(sx - 22, sy); ctx.lineTo(sx - 7, sy);
+  ctx.moveTo(sx + 7, sy); ctx.lineTo(sx + 22, sy);
+  ctx.moveTo(sx, sy - 22); ctx.lineTo(sx, sy - 7);
+  ctx.moveTo(sx, sy + 7); ctx.lineTo(sx, sy + 22);
+  ctx.stroke();
+  ring(ctx, sx, sy, 13, 2.2);
+}
+
+function drawLens() {
+  const lens = state.lens;
+  if (!lens.on || !state.panels[lens.panel]) return;
+  const R = 90;
+  const ZOOM = 2.2;
+  const sx = PANEL_X[lens.panel] + lens.x;
+  const sy = PANEL_Y + lens.y;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(sx, sy, R, 0, Math.PI * 2);
+  ctx.clip();
+  const srcR = R / ZOOM;
+  ctx.drawImage(
+    state.panels[lens.panel],
+    lens.x - srcR, lens.y - srcR, srcR * 2, srcR * 2,
+    sx - R, sy - R, R * 2, R * 2,
+  );
+  // markers stay visible through the glass
+  ctx.translate(PANEL_X[lens.panel] - lens.x * ZOOM + lens.x, PANEL_Y - lens.y * ZOOM + lens.y);
+  ctx.scale(ZOOM, ZOOM);
+  ctx.translate(-PANEL_X[lens.panel], -PANEL_Y);
+  drawFoundMarkers(lens.panel);
+  ctx.restore();
+  ctx.strokeStyle = '#0d1526';
+  ctx.lineWidth = 7;
+  ring(ctx, sx, sy, R, 7);
+  ctx.strokeStyle = '#c9a24d';
+  ring(ctx, sx, sy, R, 3);
+  ctx.strokeStyle = '#0d1526';
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(sx + R * 0.72, sy + R * 0.72);
+  ctx.lineTo(sx + R * 0.72 + 34, sy + R * 0.72 + 34);
+  ctx.stroke();
+  ctx.strokeStyle = '#c9a24d';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(sx + R * 0.72, sy + R * 0.72);
+  ctx.lineTo(sx + R * 0.72 + 34, sy + R * 0.72 + 34);
+  ctx.stroke();
+}
+
+function drawBanner() {
+  if (!state.banner || state.banner.age > 2.2) return;
+  const a = state.banner.age < 0.3 ? state.banner.age / 0.3 : state.banner.age > 1.8 ? (2.2 - state.banner.age) / 0.4 : 1;
+  ctx.fillStyle = `rgba(13,21,38,${0.82 * a})`;
+  rr(ctx, 340, 196, 600, 64, 12);
+  ctx.fill();
+  ctx.strokeStyle = `rgba(201,162,77,${a})`;
+  ctx.lineWidth = 2;
+  rr(ctx, 340, 196, 600, 64, 12);
+  ctx.stroke();
+  ctx.fillStyle = `rgba(243,229,195,${a})`;
+  ctx.font = '700 26px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(state.banner.text, 640, 229);
+}
+
+function drawPlay() {
+  ctx.fillStyle = '#0b0e16';
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  for (let p = 0; p < 2; p++) {
+    if (state.panels[p]) ctx.drawImage(state.panels[p], PANEL_X[p], PANEL_Y);
+    ctx.strokeStyle = '#232f4d';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(PANEL_X[p] + 1, PANEL_Y + 1, PANEL_W - 2, PANEL_H - 2);
+    drawFoundMarkers(p);
+    drawHintRing(p);
+  }
+  // centre gutter label
+  ctx.fillStyle = '#0b0e16';
+  ctx.fillRect(620, PANEL_Y, 40, PANEL_H);
+  ctx.save();
+  ctx.translate(640, PANEL_Y + PANEL_H / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = '#5d7196';
+  ctx.font = '700 15px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('SPOT THE DIFFERENCE', 0, 5);
+  ctx.restore();
+  drawMissFx();
+  drawToast();
+  drawCrosshair();
+  drawLens();
+  drawBanner();
+  drawHud();
+}
+
+function drawTitle() {
+  drawPlay();
+  ctx.fillStyle = 'rgba(8,12,22,0.72)';
+  ctx.fillRect(0, HUD_H, VIEW_W, PANEL_H);
+  ctx.fillStyle = 'rgba(13,21,38,0.94)';
+  rr(ctx, 290, 96, 700, 330, 16);
+  ctx.fill();
+  ctx.strokeStyle = '#c9a24d';
+  ctx.lineWidth = 2.5;
+  rr(ctx, 290, 96, 700, 330, 16);
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f3e5c3';
+  ctx.font = '700 44px Georgia, serif';
+  ctx.fillText('Midnight Ramen Twins', 640, 148);
+  ctx.fillStyle = '#ffd98a';
+  ctx.font = '700 19px Arial, sans-serif';
+  ctx.fillText('SPOT THE DIFFERENCE · 3 SCENES · 21 DIFFERENCES', 640, 188);
+  ctx.fillStyle = '#d7e2f2';
+  ctx.font = '16px Arial, sans-serif';
+  const lines = [
+    'Two near-identical pictures. Click either one where they differ.',
+    'A wrong click costs +5 seconds. Chain finds to raise your combo (×5 max).',
+    'Hold the mouse (or L) for a magnifying lens. Arrows + Enter play by keyboard.',
+    'H spends a hint — you carry three. Clear all 21 for the settlement card.',
+  ];
+  lines.forEach((line, i) => ctx.fillText(line, 640, 228 + i * 26));
+  ctx.fillStyle = '#37e08b';
+  ctx.font = '700 21px Arial, sans-serif';
+  ctx.fillText('CLICK OR PRESS ENTER TO START', 640, 368);
+}
+
+function accuracyPct() {
+  return state.clicks === 0 ? 100 : Math.round((totalFound() / state.clicks) * 100);
+}
+
+function gradeLetter() {
+  const acc = accuracyPct();
+  if (acc >= 95) return 'S';
+  if (acc >= 85) return 'A';
+  if (acc >= 70) return 'B';
+  return 'C';
+}
+
+let stripCache = null;
+function settlementStrips() {
+  if (stripCache) return stripCache;
+  stripCache = SCENES.map((scene, i) => [0, 1].map((v) => {
+    const c = document.createElement('canvas');
+    c.width = PANEL_W;
+    c.height = PANEL_H;
+    paintScene(c.getContext('2d'), i, v);
+    return c;
+  }));
+  return stripCache;
+}
+
+function drawSettlement() {
+  ctx.fillStyle = '#0b0e16';
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  // three scene strips: both panels, small, with their 7/7 and time
+  const strips = settlementStrips();
+  SCENES.forEach((scene, i) => {
+    const y = 84 + i * 118;
+    ctx.fillStyle = '#131c31';
+    rr(ctx, 24, y, 700, 106, 10);
+    ctx.fill();
+    for (let v = 0; v < 2; v++) {
+      ctx.drawImage(strips[i][v], 40 + v * 146, y + 8, 134, 90);
+      ctx.strokeStyle = '#2a3757';
+      ctx.strokeRect(40 + v * 146, y + 8, 134, 90);
+    }
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#f3e5c3';
+    ctx.font = '700 19px Georgia, serif';
+    ctx.fillText(scene.short, 344, y + 30);
+    ctx.fillStyle = '#37e08b';
+    ctx.font = '700 17px Arial, sans-serif';
+    ctx.fillText('✓ 7/7', 344, y + 56);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 20px "Courier New", monospace';
+    ctx.fillText(fmtTime(state.sceneTimes[i] || 0), 428, y + 56);
+    ctx.fillStyle = '#9db2d4';
+    ctx.font = '13px Arial, sans-serif';
+    ctx.fillText('all seven found', 344, y + 80);
+  });
+  // stats card
+  ctx.fillStyle = '#131c31';
+  rr(ctx, 748, 84, 508, 342, 12);
+  ctx.fill();
+  ctx.strokeStyle = '#c9a24d';
+  ctx.lineWidth = 2.5;
+  rr(ctx, 748, 84, 508, 342, 12);
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#f3e5c3';
+  ctx.font = '700 30px Georgia, serif';
+  ctx.fillText('ALL 21 FOUND', 1002, 122);
+  ctx.fillStyle = '#ffd98a';
+  ctx.font = '700 74px Georgia, serif';
+  ctx.fillText(gradeLetter(), 838, 196);
+  ctx.fillStyle = '#9db2d4';
+  ctx.font = '700 13px Arial, sans-serif';
+  ctx.fillText('GRADE', 838, 240);
+  const clean = state.clock - state.misses * MISS_PENALTY;
+  const rows = [
+    ['Total time', fmtTime(state.clock)],
+    ['Clean time', fmtTime(clean)],
+    ['Penalties', `+${fmtTime(state.misses * MISS_PENALTY)} (${state.misses} ${state.misses === 1 ? 'miss' : 'misses'})`],
+    ['Accuracy', `${accuracyPct()}% (${totalFound()}/${state.clicks})`],
+    ['Hints used', `${3 - state.hintsLeft} of 3`],
+    ['Best combo', `×${state.bestMult}`],
+  ];
+  ctx.font = '16px Arial, sans-serif';
+  rows.forEach(([k, v], i) => {
+    const y = 162 + i * 27;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#9db2d4';
+    ctx.fillText(k, 922, y);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 16px Arial, sans-serif';
+    ctx.fillText(v, 1232, y);
+    ctx.font = '16px Arial, sans-serif';
+  });
+  ctx.strokeStyle = '#2a3757';
+  ctx.beginPath();
+  ctx.moveTo(776, 332);
+  ctx.lineTo(1228, 332);
+  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#9db2d4';
+  ctx.font = '15px Arial, sans-serif';
+  ctx.fillText(`Finds ${state.findPoints.toLocaleString('en-US')} · Scene bonuses ${state.bonusPoints}`, 776, 356);
+  ctx.fillStyle = '#ffd98a';
+  ctx.font = '700 26px Arial, sans-serif';
+  ctx.fillText(`SCORE ${(state.findPoints + state.bonusPoints).toLocaleString('en-US')}`, 776, 388);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#37e08b';
+  ctx.font = '700 16px Arial, sans-serif';
+  ctx.fillText('PRESS ENTER TO PLAY AGAIN', 640, 456);
+  drawHud();
+}
+
+// ---- screenshot staging: one continuous run, driven through the real rules --
+
+const SCRIPT = [
+  // scene 1 (ends 2:41)
+  { t: 76, find: 'lanterns', panel: 0 },
+  { t: 84, find: 'noren', panel: 1 },
+  { t: 93, find: 'bowl', panel: 1 },
+  { t: 102, miss: { panel: 0, x: 168, y: 344 } },
+  { t: 122, find: 'stool', panel: 0 },
+  { t: 131, find: 'cat', panel: 1 },
+  { t: 140, find: 'sign', panel: 0 },
+  { t: 161, find: 'awning', panel: 1 },
+  // scene 2 (ends 5:14)
+  { t: 251, find: 'gull', panel: 1 },
+  { t: 259, find: 'cratecol', panel: 1 },
+  { t: 268, find: 'fishcount', panel: 0 },
+  { t: 277, find: 'herofish', panel: 0 },
+  { t: 286, find: 'chalk', panel: 1 },
+  { t: 295, find: 'reflect', panel: 0 },
+  { t: 314, find: 'tower', panel: 1 },
+  // scene 3 (ends 7:12)
+  { t: 340, find: 'lamps', panel: 0 },
+  { t: 352, find: 'headlight', panel: 0 },
+  { t: 361, find: 'doorlight', panel: 1 },
+  { t: 370, find: 'blind', panel: 0 },
+  { t: 379, find: 'clock', panel: 1 },
+  { t: 390, find: 'linesign', panel: 1 },
+  { t: 400, hint: true },
+  { t: 432, find: 'umbrella', panel: 1 },
+];
+
+function runScript(uptoIndex) {
+  startRun();
+  state.banner = null;
+  for (let i = 0; i <= uptoIndex; i++) {
+    const ev = SCRIPT[i];
+    state.clock = ev.t;
+    if (ev.find) {
+      const d = SCENES[state.scene].diffs.find((x) => x.id === ev.find);
+      pick(ev.panel, d.x + d.w / 2 + 6, d.y + d.h / 2 - 4);
+    } else if (ev.miss) {
+      pick(ev.miss.panel, ev.miss.x, ev.miss.y);
+    } else if (ev.hint) {
+      useHint();
+    }
+    state.banner = null;
+  }
+}
+
+function stageShot(n) {
+  state.frozen = true;
+  if (n === 1) {
+    runScript(3); // three finds and the miss; clock reads 1:47 after the penalty
+    state.missFx.age = 0.15;
+    state.toast = null;
+    state.lens = { on: true, panel: 1, x: 298, y: 298 };
+    state.crosshair = { on: true, panel: 0, x: 200, y: 370 };
+  } else if (n === 2) {
+    runScript(9); // second scene, second find just landed
+    state.clock = 260;
+    if (state.toast) state.toast.age = 0.3;
+    state.missFx = null;
+    state.crosshair = { on: true, panel: 1, x: 330, y: 105 };
+  } else if (n === 3) {
+    runScript(21); // hint spent on the last remaining difference
+    state.clock = 404;
+    if (state.hintFx) state.hintFx.age = 0.4;
+    state.toast = null;
+    state.missFx = null;
+  } else if (n === 4) {
+    runScript(SCRIPT.length - 1); // settlement
+  }
+}
+
+// Pixel check: the two panels of every scene must differ only inside the
+// seven difference boxes. Used by ?check=1 during development.
+function pixelCheck() {
+  const lines = [];
+  SCENES.forEach((scene, si) => {
+    const imgs = [0, 1].map((v) => {
+      const c = document.createElement('canvas');
+      c.width = PANEL_W;
+      c.height = PANEL_H;
+      const g = c.getContext('2d');
+      paintScene(g, si, v);
+      return g.getImageData(0, 0, PANEL_W, PANEL_H).data;
+    });
+    let outside = 0;
+    const inside = scene.diffs.map(() => 0);
+    for (let y = 0; y < PANEL_H; y++) {
+      for (let x = 0; x < PANEL_W; x++) {
+        const i = (y * PANEL_W + x) * 4;
+        if (imgs[0][i] === imgs[1][i] && imgs[0][i + 1] === imgs[1][i + 1] && imgs[0][i + 2] === imgs[1][i + 2]) continue;
+        const di = scene.diffs.findIndex((d) => x >= d.x - 2 && x < d.x + d.w + 2 && y >= d.y - 2 && y < d.y + d.h + 2);
+        if (di < 0) outside++;
+        else inside[di]++;
+      }
+    }
+    lines.push(`scene${si} outside=${outside} inside=${inside.join(',')}`);
+  });
+  const text = `CHECK ${lines.join(' | ')}`;
+  statusEl.textContent = text;
+  document.title = text;
+}
+
+// ---- main loop ----------------------------------------------------------------
+
+let lastTs = 0;
+function frame(ts) {
+  const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0);
+  lastTs = ts;
+  if (state.mode === 'play' && !state.frozen) {
+    state.clock += dt;
+    if (state.toast) state.toast.age += dt;
+    if (state.missFx) state.missFx.age += dt;
+    if (state.hintFx) state.hintFx.age += dt;
+    if (state.banner) state.banner.age += dt;
+  }
+  if (state.mode === 'title') drawTitle();
+  else if (state.mode === 'settlement') drawSettlement();
+  else drawPlay();
+  requestAnimationFrame(frame);
+}
+
+const params = new URLSearchParams(location.search);
+renderPanels(0);
+if (params.has('check')) pixelCheck();
+else if (params.has('shot')) stageShot(Number(params.get('shot')) || 1);
+requestAnimationFrame(frame);
