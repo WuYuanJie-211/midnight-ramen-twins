@@ -183,6 +183,9 @@ function useHint() {
   if (state.mode !== 'play' || state.hintsLeft <= 0) return;
   const unfound = SCENES[state.scene].diffs.filter((d) => !state.found[state.scene].has(d.id));
   if (unfound.length === 0) return;
+  // A second press while the ring already targets the next difference is
+  // a no-op: it must not spend another hint on the same target.
+  if (state.hintFx && state.hintFx.diffId === unfound[0].id) return;
   state.hintsLeft--;
   state.hintFx = { diffId: unfound[0].id, age: 0 };
   sfxHint();
@@ -463,6 +466,12 @@ function drawFoundMarkers(panel) {
   // under-stroke so it survives thumbnail downscaling on bright and dark
   // scenes alike; the badge carries the find order.
   const scene = SCENES[state.scene];
+  // Clip to this panel's display rect so a ring near an edge can never
+  // bleed into the gutter or the HUD.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(PANEL_X[panel], PANEL_Y, PANEL_DW, PANEL_DH);
+  ctx.clip();
   for (const d of scene.diffs) {
     const rec = state.found[state.scene].get(d.id);
     if (!rec) continue;
@@ -498,6 +507,7 @@ function drawFoundMarkers(panel) {
     ctx.textBaseline = 'middle';
     ctx.fillText(`✓${rec.order}`, bx, by + 1);
   }
+  ctx.restore();
 }
 
 function drawHintRing(panel) {
@@ -510,6 +520,11 @@ function drawHintRing(panel) {
   // v6: the hint ring is dashed cyan so it can never be mistaken for a
   // solid gold found ring.
   ctx.save();
+  // Same panel clip as the found markers: the pulsing ring stays inside
+  // this panel's display rect.
+  ctx.beginPath();
+  ctx.rect(PANEL_X[panel], PANEL_Y, PANEL_DW, PANEL_DH);
+  ctx.clip();
   ctx.setLineDash([11, 8]);
   ctx.strokeStyle = 'rgba(8,20,30,0.85)';
   ctx.lineWidth = 7;
@@ -1022,9 +1037,12 @@ function stageShot(n) {
 }
 
 // Pixel check: the two panels of every scene must differ only inside the
-// seven difference boxes, and each box must change enough to be spotted:
-// the report carries every box's differing-pixel share and the luminance
-// step between its two states. Used by ?check=1 during development.
+// seven difference boxes — strictly, with no padding: the boxes are sized
+// to contain their strokes, glows and anti-aliasing fringes, so a pad=0
+// pass means no differing pixel escapes a box. Each box must also change
+// enough to be spotted: the report carries every box's differing-pixel
+// share and the luminance step between its two states. Used by ?check=1
+// during development.
 function pixelCheck() {
   const lines = [];
   SCENES.forEach((scene, si) => {
@@ -1043,7 +1061,7 @@ function pixelCheck() {
       for (let x = 0; x < PANEL_W; x++) {
         const i = (y * PANEL_W + x) * 4;
         if (imgs[0][i] === imgs[1][i] && imgs[0][i + 1] === imgs[1][i + 1] && imgs[0][i + 2] === imgs[1][i + 2]) continue;
-        const di = scene.diffs.findIndex((d) => x >= d.x - 2 && x < d.x + d.w + 2 && y >= d.y - 2 && y < d.y + d.h + 2);
+        const di = scene.diffs.findIndex((d) => x >= d.x && x < d.x + d.w && y >= d.y && y < d.y + d.h);
         if (di < 0) outside++;
         else {
           inside[di]++;

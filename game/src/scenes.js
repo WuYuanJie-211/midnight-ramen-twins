@@ -181,6 +181,9 @@ export function propCloth(ctx, x, y, rnd) {
 }
 
 // The difference tables. variant 1 applies `right` in place of `left`.
+// Each box contains its difference's full painted extent — strokes, glows
+// and anti-aliasing fringes included — so the pad=0 pixel check (panels
+// differ only inside boxes) passes with no margin to spare.
 export const SCENES = [
   {
     id: 'ramen',
@@ -188,7 +191,7 @@ export const SCENES = [
     short: 'Ramen Stall',
     seed: 20261215,
     diffs: [
-      { id: 'lanterns', x: 30, y: 36, w: 240, h: 72, label: 'Lantern row: five become three', short: 'three lanterns' },
+      { id: 'lanterns', x: 28, y: 36, w: 244, h: 72, label: 'Lantern row: five become three', short: 'three lanterns' },
       { id: 'cat', x: 424, y: 218, w: 96, h: 142, label: 'A cat appears on the counter', short: 'black cat' },
       { id: 'noren', x: 176, y: 118, w: 204, h: 112, label: 'Noren curtain turns magenta', short: 'magenta noren' },
       { id: 'sign', x: 414, y: 84, w: 182, h: 80, label: 'Sign reads UDON, not RAMEN', short: 'UDON sign' },
@@ -205,10 +208,10 @@ export const SCENES = [
     diffs: [
       { id: 'fishcount', x: 28, y: 258, w: 248, h: 76, label: 'Five fish become three', short: 'three fish' },
       { id: 'gull', x: 80, y: 36, w: 104, h: 60, label: 'A gull lands on the awning', short: 'gull' },
-      { id: 'cratecol', x: 296, y: 276, w: 164, h: 94, label: 'Crate turns orange', short: 'orange crate' },
+      { id: 'cratecol', x: 294, y: 274, w: 168, h: 98, label: 'Crate turns orange', short: 'orange crate' },
       { id: 'chalk', x: 420, y: 96, w: 160, h: 110, label: 'Chalkboard: 300 becomes 800', short: '800 board' },
-      { id: 'tower', x: 470, y: 222, w: 124, h: 166, label: 'Crate tower vanishes', short: 'missing tower' },
-      { id: 'reflect', x: 146, y: 336, w: 204, h: 58, label: 'An orange buoy appears', short: 'orange buoy' },
+      { id: 'tower', x: 470, y: 220, w: 124, h: 170, label: 'Crate tower vanishes', short: 'missing tower' },
+      { id: 'reflect', x: 144, y: 334, w: 208, h: 62, label: 'An orange buoy appears', short: 'orange buoy' },
       { id: 'herofish', x: 184, y: 160, w: 244, h: 88, label: 'Hero fish turns orange, faces left', short: 'orange hero fish' },
     ],
   },
@@ -220,7 +223,7 @@ export const SCENES = [
     diffs: [
       { id: 'lamps', x: 30, y: 40, w: 428, h: 64, label: 'Four lamps become two', short: 'two lamps' },
       { id: 'umbrella', x: 492, y: 232, w: 92, h: 168, label: 'A figure with an umbrella appears', short: 'umbrella figure' },
-      { id: 'blind', x: 116, y: 126, w: 204, h: 50, label: 'Destination blind turns green', short: 'green blind' },
+      { id: 'blind', x: 114, y: 124, w: 208, h: 54, label: 'Destination blind turns green', short: 'green blind' },
       { id: 'linesign', x: 468, y: 26, w: 128, h: 104, label: 'LINE 3 becomes LINE 8', short: 'LINE 8' },
       { id: 'headlight', x: 196, y: 216, w: 140, h: 114, label: 'Headlight and its beam go out', short: 'dark headlight' },
       { id: 'doorlight', x: 336, y: 176, w: 112, h: 196, label: 'Tram door lights up', short: 'lit door' },
