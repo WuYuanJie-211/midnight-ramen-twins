@@ -28,6 +28,8 @@ const state = {
   clock: 0,
   sceneStart: 0,
   sceneTimes: [],
+  scenePoints: [], // per scene: find points + clear bonus
+  scenePointsStart: 0,
   found: [], // per scene: Map diffId -> {order, panel}
   misses: 0,
   hintsLeft: 3,
@@ -44,6 +46,7 @@ const state = {
   banner: null, // {text, age}
   crosshair: { on: false, panel: 0, x: 310, y: 300 },
   lens: { on: false, panel: 0, x: 0, y: 0 },
+  press: null, // an in-progress mouse press: pick or lens, decided on release
   mouse: { x: 0, y: 0, down: false },
   frozen: false, // screenshot staging freezes the clock
 };
@@ -136,7 +139,10 @@ function registerFind(diff, panel) {
 function registerMiss(panel, x, y) {
   state.misses++;
   state.clock += MISS_PENALTY;
-  state.mult = Math.max(1, state.mult - 1);
+  // A miss breaks the chain outright: the multiplier falls to x1 and the
+  // next find starts a fresh chain.
+  state.mult = 1;
+  state.lastFindAt = -Infinity;
   state.missFx = { panel, x, y, age: 0 };
   sfxMiss();
   statusEl.textContent = `Not a difference. Plus ${MISS_PENALTY} seconds.`;
@@ -163,11 +169,13 @@ function useHint() {
 
 function completeScene() {
   state.sceneTimes.push(state.clock - state.sceneStart);
+  state.scenePoints.push(state.findPoints - state.scenePointsStart + SCENE_BONUS);
   state.bonusPoints += SCENE_BONUS;
   sfxClear();
   if (state.scene < SCENES.length - 1) {
     state.scene++;
     state.sceneStart = state.clock;
+    state.scenePointsStart = state.findPoints;
     state.mult = 1;
     state.lastFindAt = -Infinity;
     state.hintFx = null;
@@ -186,6 +194,8 @@ function startRun() {
   state.clock = 0;
   state.sceneStart = 0;
   state.sceneTimes = [];
+  state.scenePoints = [];
+  state.scenePointsStart = 0;
   state.found = SCENES.map(() => new Map());
   state.misses = 0;
   state.hintsLeft = 3;
@@ -220,6 +230,7 @@ canvas.addEventListener('pointermove', (e) => {
   const p = toPanel(e.clientX, e.clientY);
   state.mouse.x = p.sx;
   state.mouse.y = p.sy;
+  if (state.press && Math.hypot(p.sx - state.press.sx, p.sy - state.press.sy) > 6) state.press.moved = true;
   if (state.mouse.down && p.panel >= 0) {
     state.lens.on = true;
     state.lens.panel = p.panel;
@@ -234,8 +245,11 @@ canvas.addEventListener('pointerdown', (e) => {
   if (state.mode === 'title') { startRun(); return; }
   if (state.mode === 'settlement') { startRun(); return; }
   if (p.panel >= 0) {
+    // A press is lens inspection first: the pick lands on release, and only
+    // when the press was a short, unmoved click. Holding to magnify never
+    // costs a miss.
+    state.press = { panel: p.panel, x: p.x, y: p.y, sx: p.sx, sy: p.sy, at: performance.now(), moved: false };
     state.crosshair.on = false;
-    pick(p.panel, p.x, p.y);
     state.lens.on = true;
     state.lens.panel = p.panel;
     state.lens.x = p.x;
@@ -246,6 +260,17 @@ canvas.addEventListener('pointerdown', (e) => {
 window.addEventListener('pointerup', () => {
   state.mouse.down = false;
   state.lens.on = false;
+  if (state.press) {
+    const press = state.press;
+    state.press = null;
+    if (!press.moved && performance.now() - press.at < 300) pick(press.panel, press.x, press.y);
+  }
+});
+
+window.addEventListener('blur', () => {
+  state.mouse.down = false;
+  state.lens.on = false;
+  state.press = null;
 });
 
 window.addEventListener('keydown', (e) => {
@@ -332,7 +357,7 @@ function drawHud() {
   }
   ctx.fillStyle = '#f3e5c3';
   ctx.font = '700 16px Arial, sans-serif';
-  ctx.fillText(`${foundHere}/7`, 510, 38);
+  ctx.fillText(state.mode === 'settlement' ? '21/21' : `${foundHere}/7`, 510, 38);
   // remaining counter, the largest element in the bar
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffd98a';
@@ -347,9 +372,12 @@ function drawHud() {
   ctx.fillStyle = '#ffffff';
   ctx.font = '700 25px "Courier New", monospace';
   ctx.fillText(fmtTime(state.clock), 770, 40);
-  // combo chip (on the settlement card it reports the run's best chain)
+  // combo chip (on the settlement card it reports the run's best chain).
+  // Once the chain window lapses the multiplier is spent, so the chip falls
+  // back to x1 instead of showing a stale value.
   const comboAlive = state.clock - state.lastFindAt <= COMBO_WINDOW;
-  const chipText = state.mode === 'settlement' ? `BEST ×${state.bestMult}` : `COMBO ×${state.mult}`;
+  const shownMult = comboAlive ? state.mult : 1;
+  const chipText = state.mode === 'settlement' ? `BEST ×${state.bestMult}` : `COMBO ×${shownMult}`;
   ctx.fillStyle = comboAlive && state.mult > 1 ? '#b5524c' : '#2a3757';
   rr(ctx, 872, 16, 118, 32, 16);
   ctx.fill();
@@ -381,14 +409,11 @@ function drawHud() {
   ctx.fillStyle = state.misses > 0 ? '#ff8a7a' : '#ffffff';
   ctx.font = '700 25px Arial, sans-serif';
   ctx.fillText(`${state.misses}`, 1116, 40);
-  ctx.fillStyle = '#9db2d4';
-  ctx.font = '12px Arial, sans-serif';
-  ctx.fillText(state.misses === 1 ? 'MISS' : 'MISSES', 1144, 42);
   // total progress: 21 segments along the bar's foot
   const total = totalFound();
   for (let i = 0; i < 21; i++) {
-    ctx.fillStyle = i < total ? '#37e08b' : '#2a3757';
-    ctx.fillRect(16 + i * 59.4, HUD_H - 6, 54, 3);
+    ctx.fillStyle = i < total ? '#37e08b' : '#3d4f78';
+    ctx.fillRect(16 + i * 59.4, HUD_H - 5, 54, 2);
   }
 }
 
@@ -402,15 +427,24 @@ function drawFoundMarkers(panel) {
     const rx = d.w / 2 + 5;
     const ry = d.h / 2 + 5;
     const primary = rec.panel === panel;
+    if (!primary) {
+      // Mirror echo: a small filled dot, never a second ring. One visible
+      // ring per find keeps the found counter checkable at thumbnail size.
+      ctx.fillStyle = 'rgba(8,20,14,0.55)';
+      disc(ctx, cx, cy, 6.5);
+      ctx.fillStyle = 'rgba(55,224,139,0.5)';
+      disc(ctx, cx, cy, 4.5);
+      continue;
+    }
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     ctx.strokeStyle = 'rgba(8,20,14,0.85)';
-    ctx.lineWidth = primary ? 6.5 : 4.5;
+    ctx.lineWidth = 6.5;
     ctx.stroke();
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = primary ? '#37e08b' : 'rgba(55,224,139,0.65)';
-    ctx.lineWidth = primary ? 3.4 : 2.2;
+    ctx.strokeStyle = '#37e08b';
+    ctx.lineWidth = 3.4;
     ctx.stroke();
     if (primary) {
       const bx = cx + rx * 0.72;
@@ -454,18 +488,32 @@ function drawMissFx() {
   const alpha = 1 - age / 0.9;
   const sx = PANEL_X[panel] + x;
   const sy = PANEL_Y + y;
-  ctx.strokeStyle = `rgba(255,80,60,${alpha})`;
-  ctx.lineWidth = 5;
+  ctx.strokeStyle = `rgba(20,6,4,${0.85 * alpha})`;
+  ctx.lineWidth = 9;
   ctx.beginPath();
-  ctx.moveTo(sx - 15, sy - 15);
-  ctx.lineTo(sx + 15, sy + 15);
-  ctx.moveTo(sx + 15, sy - 15);
-  ctx.lineTo(sx - 15, sy + 15);
+  ctx.moveTo(sx - 18, sy - 18);
+  ctx.lineTo(sx + 18, sy + 18);
+  ctx.moveTo(sx + 18, sy - 18);
+  ctx.lineTo(sx - 18, sy + 18);
   ctx.stroke();
-  ctx.fillStyle = `rgba(255,138,122,${alpha})`;
-  ctx.font = '700 19px Arial, sans-serif';
+  ctx.strokeStyle = `rgba(255,64,44,${alpha})`;
+  ctx.lineWidth = 5.5;
+  ctx.beginPath();
+  ctx.moveTo(sx - 18, sy - 18);
+  ctx.lineTo(sx + 18, sy + 18);
+  ctx.moveTo(sx + 18, sy - 18);
+  ctx.lineTo(sx - 18, sy + 18);
+  ctx.stroke();
+  const label = `+${MISS_PENALTY}s`;
+  ctx.font = '700 22px Arial, sans-serif';
+  const w = ctx.measureText(label).width + 20;
+  const ly = sy - 36 - age * 14;
+  ctx.fillStyle = `rgba(40,8,6,${0.9 * alpha})`;
+  rr(ctx, sx - w / 2, ly - 15, w, 30, 15);
+  ctx.fill();
+  ctx.fillStyle = `rgba(255,170,150,${alpha})`;
   ctx.textAlign = 'center';
-  ctx.fillText(`+${MISS_PENALTY}s`, sx, sy - 28 - age * 14);
+  ctx.fillText(label, sx, ly + 1);
 }
 
 function drawToast() {
@@ -494,23 +542,26 @@ function drawCrosshair() {
   if (!c.on) return;
   const sx = PANEL_X[c.panel] + c.x;
   const sy = PANEL_Y + c.y;
-  ctx.strokeStyle = 'rgba(8,14,26,0.8)';
-  ctx.lineWidth = 4.4;
+  // A plain cross with a centre dot: the same shape in every frame, so it
+  // never reads as a resting lens.
+  ctx.strokeStyle = 'rgba(8,14,26,0.85)';
+  ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.moveTo(sx - 22, sy); ctx.lineTo(sx - 7, sy);
-  ctx.moveTo(sx + 7, sy); ctx.lineTo(sx + 22, sy);
-  ctx.moveTo(sx, sy - 22); ctx.lineTo(sx, sy - 7);
-  ctx.moveTo(sx, sy + 7); ctx.lineTo(sx, sy + 22);
+  ctx.moveTo(sx - 24, sy); ctx.lineTo(sx - 8, sy);
+  ctx.moveTo(sx + 8, sy); ctx.lineTo(sx + 24, sy);
+  ctx.moveTo(sx, sy - 24); ctx.lineTo(sx, sy - 8);
+  ctx.moveTo(sx, sy + 8); ctx.lineTo(sx, sy + 24);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+  ctx.lineWidth = 2.4;
   ctx.beginPath();
-  ctx.moveTo(sx - 22, sy); ctx.lineTo(sx - 7, sy);
-  ctx.moveTo(sx + 7, sy); ctx.lineTo(sx + 22, sy);
-  ctx.moveTo(sx, sy - 22); ctx.lineTo(sx, sy - 7);
-  ctx.moveTo(sx, sy + 7); ctx.lineTo(sx, sy + 22);
+  ctx.moveTo(sx - 24, sy); ctx.lineTo(sx - 8, sy);
+  ctx.moveTo(sx + 8, sy); ctx.lineTo(sx + 24, sy);
+  ctx.moveTo(sx, sy - 24); ctx.lineTo(sx, sy - 8);
+  ctx.moveTo(sx, sy + 8); ctx.lineTo(sx, sy + 24);
   ctx.stroke();
-  ring(ctx, sx, sy, 13, 2.2);
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  disc(ctx, sx, sy, 2.6);
 }
 
 function drawLens() {
@@ -640,8 +691,10 @@ function accuracyPct() {
 }
 
 function gradeLetter() {
+  // S is reserved for a flawless run: every click a find.
+  if (state.clicks > 0 && totalFound() === state.clicks) return 'S';
   const acc = accuracyPct();
-  if (acc >= 95) return 'S';
+  if (acc >= 95) return 'A+';
   if (acc >= 85) return 'A';
   if (acc >= 70) return 'B';
   return 'C';
@@ -670,25 +723,44 @@ function drawSettlement() {
     ctx.fillStyle = '#131c31';
     rr(ctx, 24, y, 700, 106, 10);
     ctx.fill();
-    for (let v = 0; v < 2; v++) {
-      ctx.drawImage(strips[i][v], 40 + v * 146, y + 8, 134, 90);
-      ctx.strokeStyle = '#2a3757';
-      ctx.strokeRect(40 + v * 146, y + 8, 134, 90);
-    }
+    // one thumbnail per scene: the settlement reads as a card, not gameplay
+    ctx.drawImage(strips[i][1], 40, y + 8, 134, 90);
+    ctx.strokeStyle = '#2a3757';
+    ctx.strokeRect(40, y + 8, 134, 90);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#f3e5c3';
     ctx.font = '700 19px Georgia, serif';
-    ctx.fillText(scene.short, 344, y + 30);
+    ctx.fillText(scene.short, 196, y + 30);
     ctx.fillStyle = '#37e08b';
     ctx.font = '700 17px Arial, sans-serif';
-    ctx.fillText('✓ 7/7', 344, y + 56);
+    ctx.fillText('✓ 7/7', 196, y + 56);
     ctx.fillStyle = '#ffffff';
     ctx.font = '700 20px "Courier New", monospace';
-    ctx.fillText(fmtTime(state.sceneTimes[i] || 0), 428, y + 56);
+    ctx.fillText(fmtTime(state.sceneTimes[i] || 0), 280, y + 56);
+    ctx.fillStyle = '#ffd98a';
+    ctx.font = '700 17px Arial, sans-serif';
+    ctx.fillText(`${(state.scenePoints[i] || 0).toLocaleString('en-US')} pts`, 370, y + 56);
     ctx.fillStyle = '#9db2d4';
     ctx.font = '13px Arial, sans-serif';
-    ctx.fillText('all seven found', 344, y + 80);
+    ctx.fillText('all seven found', 196, y + 80);
+    // the scene's seven find badges, in the order they were found
+    for (let k = 0; k < 7; k++) {
+      const bx = 512 + k * 26;
+      const by = y + 53;
+      ctx.fillStyle = '#0d2b1c';
+      disc(ctx, bx, by, 11);
+      ctx.strokeStyle = '#37e08b';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(bx, by, 11, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 12px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${k + 1}`, bx, by + 1);
+    }
+    ctx.textAlign = 'left';
   });
   // stats card
   ctx.fillStyle = '#131c31';
@@ -737,10 +809,13 @@ function drawSettlement() {
   ctx.textAlign = 'left';
   ctx.fillStyle = '#9db2d4';
   ctx.font = '15px Arial, sans-serif';
-  ctx.fillText(`Finds ${state.findPoints.toLocaleString('en-US')} · Scene bonuses ${state.bonusPoints}`, 776, 356);
+  ctx.fillText(`Finds ${state.findPoints.toLocaleString('en-US')} · Scene bonuses ${state.bonusPoints}`, 776, 350);
+  ctx.fillStyle = '#9db2d4';
+  ctx.font = '13px Arial, sans-serif';
+  ctx.fillText('60 pts × combo · 15s chain · a miss breaks the chain', 776, 370);
   ctx.fillStyle = '#ffd98a';
   ctx.font = '700 26px Arial, sans-serif';
-  ctx.fillText(`SCORE ${(state.findPoints + state.bonusPoints).toLocaleString('en-US')}`, 776, 388);
+  ctx.fillText(`SCORE ${(state.findPoints + state.bonusPoints).toLocaleString('en-US')}`, 776, 398);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#37e08b';
   ctx.font = '700 16px Arial, sans-serif';
@@ -760,12 +835,13 @@ const SCRIPT = [
   { t: 131, find: 'cat', panel: 1 },
   { t: 140, find: 'sign', panel: 0 },
   { t: 161, find: 'awning', panel: 1 },
-  // scene 2 (ends 5:14)
-  { t: 251, find: 'gull', panel: 1 },
+  // scene 2 (ends 5:14): the chalkboard is found first, so the differences
+  // left for a viewer to test are the gull, the tower and the hero fish
+  { t: 251, find: 'chalk', panel: 1 },
   { t: 259, find: 'cratecol', panel: 1 },
-  { t: 268, find: 'fishcount', panel: 0 },
-  { t: 277, find: 'herofish', panel: 0 },
-  { t: 286, find: 'chalk', panel: 1 },
+  { t: 268, find: 'gull', panel: 1 },
+  { t: 277, find: 'fishcount', panel: 0 },
+  { t: 286, find: 'herofish', panel: 0 },
   { t: 295, find: 'reflect', panel: 0 },
   { t: 314, find: 'tower', panel: 1 },
   // scene 3 (ends 7:12)
@@ -803,14 +879,17 @@ function stageShot(n) {
     runScript(3); // three finds and the miss; clock reads 1:47 after the penalty
     state.missFx.age = 0.15;
     state.toast = null;
-    state.lens = { on: true, panel: 1, x: 298, y: 298 };
-    state.crosshair = { on: true, panel: 0, x: 200, y: 370 };
+    // Lens over the found noren (a colour difference: magnification cannot
+    // be mistaken for the difference itself). No crosshair on the cover:
+    // one pointer per frame.
+    state.lens = { on: true, panel: 1, x: 236, y: 196 };
+    state.crosshair.on = false;
   } else if (n === 2) {
     runScript(9); // second scene, second find just landed
     state.clock = 260;
     if (state.toast) state.toast.age = 0.3;
     state.missFx = null;
-    state.crosshair = { on: true, panel: 1, x: 330, y: 105 };
+    state.crosshair = { on: true, panel: 1, x: 360, y: 80 };
   } else if (n === 3) {
     runScript(21); // hint spent on the last remaining difference
     state.clock = 404;
@@ -823,7 +902,9 @@ function stageShot(n) {
 }
 
 // Pixel check: the two panels of every scene must differ only inside the
-// seven difference boxes. Used by ?check=1 during development.
+// seven difference boxes, and each box must change enough to be spotted:
+// the report carries every box's differing-pixel share and the luminance
+// step between its two states. Used by ?check=1 during development.
 function pixelCheck() {
   const lines = [];
   SCENES.forEach((scene, si) => {
@@ -837,16 +918,26 @@ function pixelCheck() {
     });
     let outside = 0;
     const inside = scene.diffs.map(() => 0);
+    const lumSum = scene.diffs.map(() => [0, 0]);
     for (let y = 0; y < PANEL_H; y++) {
       for (let x = 0; x < PANEL_W; x++) {
         const i = (y * PANEL_W + x) * 4;
         if (imgs[0][i] === imgs[1][i] && imgs[0][i + 1] === imgs[1][i + 1] && imgs[0][i + 2] === imgs[1][i + 2]) continue;
         const di = scene.diffs.findIndex((d) => x >= d.x - 2 && x < d.x + d.w + 2 && y >= d.y - 2 && y < d.y + d.h + 2);
         if (di < 0) outside++;
-        else inside[di]++;
+        else {
+          inside[di]++;
+          lumSum[di][0] += (0.2126 * imgs[0][i] + 0.7152 * imgs[0][i + 1] + 0.0722 * imgs[0][i + 2]) / 255;
+          lumSum[di][1] += (0.2126 * imgs[1][i] + 0.7152 * imgs[1][i + 1] + 0.0722 * imgs[1][i + 2]) / 255;
+        }
       }
     }
-    lines.push(`scene${si} outside=${outside} inside=${inside.join(',')}`);
+    const perBox = scene.diffs.map((d, di) => {
+      const share = ((inside[di] / (d.w * d.h)) * 100).toFixed(1);
+      const step = inside[di] ? Math.abs(lumSum[di][1] / inside[di] - lumSum[di][0] / inside[di]) * 100 : 0;
+      return `${d.id}:${inside[di]}px/${share}%/lum${step.toFixed(0)}`;
+    });
+    lines.push(`scene${si} outside=${outside} [${perBox.join(' ')}]`);
   });
   const text = `CHECK ${lines.join(' | ')}`;
   statusEl.textContent = text;

@@ -35,10 +35,12 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 
+let dossierOk = true;
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
+  dossierOk = false;
   console.error(`main.ts: no dossier.json written: ${err.message}`);
   process.exitCode = 1;
 }
@@ -70,11 +72,13 @@ makeReadable(out);
 // caps dossier.json at 1.5 MiB in total, screenshots included, and a local
 // run is the only place that number is visible before submitting.
 const DOSSIER_TOTAL_MAX = 1572864;
-const dossierBytes = readFileSync(join(out, 'dossier.json')).length;
-if (dossierBytes > DOSSIER_TOTAL_MAX) {
-  console.error(`main.ts: dossier.json is ${dossierBytes} bytes, over the ${DOSSIER_TOTAL_MAX}-byte cap`);
-  process.exitCode = 1;
-} else {
-  const shots = readdirSync(join(out, 'screenshots')).filter((n) => !n.startsWith('.'));
-  console.log(`main.ts: handed in game/ + ${shots.length} screenshots; dossier.json ${dossierBytes} bytes (cap ${DOSSIER_TOTAL_MAX})`);
+if (dossierOk) {
+  const dossierBytes = readFileSync(join(out, 'dossier.json')).length;
+  if (dossierBytes > DOSSIER_TOTAL_MAX) {
+    console.error(`main.ts: dossier.json is ${dossierBytes} bytes, over the ${DOSSIER_TOTAL_MAX}-byte cap`);
+    process.exitCode = 1;
+  } else {
+    const shots = readdirSync(join(out, 'screenshots')).filter((n) => !n.startsWith('.'));
+    console.log(`main.ts: handed in game/ + ${shots.length} screenshots; dossier.json ${dossierBytes} bytes (cap ${DOSSIER_TOTAL_MAX})`);
+  }
 }

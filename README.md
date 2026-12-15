@@ -15,11 +15,11 @@ near-identical and every difference is large enough to spot fairly.
 
 ## Play
 
-Open `game/index.html` in a desktop browser (or serve the folder with any
-static server). No network, no build step.
+Serve the `game/` folder with any static server and open it in a desktop
+browser (ES modules need http, not file://). No network, no build step.
 
 - Click either picture where the two differ. A wrong click costs 5 seconds
-  and drops your combo multiplier by one.
+  and breaks your combo chain.
 - Chain finds within 15 seconds to raise the combo multiplier (up to x5);
   each find scores 60 points times the multiplier, each cleared scene
   adds a 200-point bonus.

@@ -203,7 +203,7 @@ export const SCENES = [
     short: 'Fish Market',
     seed: 20261216,
     diffs: [
-      { id: 'fishcount', x: 36, y: 258, w: 236, h: 76, label: 'Six fish become five' },
+      { id: 'fishcount', x: 28, y: 258, w: 248, h: 76, label: 'Six fish become five' },
       { id: 'gull', x: 80, y: 36, w: 104, h: 60, label: 'A gull lands on the awning' },
       { id: 'cratecol', x: 296, y: 276, w: 164, h: 94, label: 'Crate turns rust-red' },
       { id: 'chalk', x: 420, y: 96, w: 160, h: 110, label: 'Chalkboard: 300 becomes 800' },
@@ -219,7 +219,7 @@ export const SCENES = [
     seed: 20261217,
     diffs: [
       { id: 'lamps', x: 30, y: 40, w: 432, h: 64, label: 'Four lamps become three' },
-      { id: 'umbrella', x: 512, y: 240, w: 92, h: 160, label: 'A figure with an umbrella appears' },
+      { id: 'umbrella', x: 512, y: 232, w: 92, h: 168, label: 'A figure with an umbrella appears' },
       { id: 'blind', x: 116, y: 126, w: 204, h: 50, label: 'Destination blind turns green' },
       { id: 'linesign', x: 468, y: 26, w: 128, h: 104, label: 'LINE 3 becomes LINE 8' },
       { id: 'headlight', x: 230, y: 220, w: 66, h: 66, label: 'Near headlight goes out' },
@@ -628,7 +628,15 @@ export function drawGull(ctx, cx, cy) {
   ctx.beginPath();
   ctx.ellipse(cx, cy, 30, 13, -0.08, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = '#39424f';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, 30, 13, -0.08, 0, Math.PI * 2);
+  ctx.stroke();
   disc(ctx, cx + 28, cy - 10, 10);
+  ctx.beginPath();
+  ctx.arc(cx + 28, cy - 10, 10, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.fillStyle = '#e8a33d';
   ctx.beginPath();
   ctx.moveTo(cx + 36, cy - 10);
@@ -777,18 +785,18 @@ export function paintFish(ctx, scene, variant) {
   rr(ctx, 420, 96, 160, 110, 5);
   ctx.stroke();
   ctx.fillStyle = '#f2ecd8';
-  ctx.font = '700 62px Georgia, serif';
+  ctx.font = '700 72px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(variant === 1 ? '800' : '300', 500, 140);
+  ctx.fillText(variant === 1 ? '800' : '300', 500, 138);
   ctx.font = '700 19px Georgia, serif';
   ctx.fillText('TODAY · PER KG', 500, 186);
   // crate tower backdrop, then tower (difference: vanishes on the right)
-  ctx.fillStyle = '#54655f';
+  ctx.fillStyle = '#46564e';
   ctx.fillRect(462, 214, 140, 174);
   ctx.fillStyle = '#6d7d76';
   ctx.fillRect(462, 214, 140, 10);
-  ctx.fillStyle = '#48564f';
+  ctx.fillStyle = '#39463f';
   for (let y = 252; y < 388; y += 34) ctx.fillRect(462, y, 140, 3);
   for (const bx of [492, 544]) {
     ctx.fillStyle = '#6f5942';
@@ -828,11 +836,23 @@ export function paintFish(ctx, scene, variant) {
   ctx.lineTo(272, 312);
   ctx.stroke();
   for (let i = 0; i < 6; i++) {
-    if (variant === 1 && i === 4) continue;
-    drawFish(ctx, 62 + i * 37, 286, 34, false, i % 2 ? '#a8c3cf' : '#86aebf');
+    if (variant === 1 && i === 4) {
+      // the empty slot: a fish-shaped hollow pressed into the ice
+      ctx.fillStyle = 'rgba(165,200,225,0.65)';
+      ctx.beginPath();
+      ctx.ellipse(62 + i * 37, 288, 23, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(70,105,135,0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(62 + i * 37, 288, 23, 10, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      continue;
+    }
+    drawFish(ctx, 62 + i * 37, 286, 44, false, i % 2 ? '#5b84a6' : '#4a7295');
   }
   // big crate (difference: colour)
-  const crateCol = variant === 1 ? '#b45a32' : '#2a7f7f';
+  const crateCol = variant === 1 ? '#dd7f47' : '#226b6b';
   ctx.fillStyle = crateCol;
   rr(ctx, 296, 276, 164, 94, 6);
   ctx.fill();
@@ -1029,7 +1049,7 @@ export function paintTram(ctx, scene, variant) {
     ctx.stroke();
     if (lit) {
       ctx.fillStyle = 'rgba(255,220,150,0.18)';
-      disc(ctx, lx, 72, 26);
+      disc(ctx, lx, 72, 30);
       ctx.fillStyle = '#ffe9b8';
       disc(ctx, lx, 72, 11);
       ctx.fillStyle = '#fff7dd';
@@ -1056,8 +1076,8 @@ export function paintTram(ctx, scene, variant) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('LINE', 532, 52);
-  ctx.font = '700 62px Arial, sans-serif';
-  ctx.fillText(variant === 1 ? '8' : '3', 532, 98);
+  ctx.font = '700 76px Arial, sans-serif';
+  ctx.fillText(variant === 1 ? '8' : '3', 532, 100);
   // tram body
   ctx.fillStyle = '#274b6d';
   rr(ctx, 56, 120, 416, 252, 14);
@@ -1190,12 +1210,17 @@ export function paintTram(ctx, scene, variant) {
   ctx.fillStyle = '#0d1220';
   ctx.fillRect(532, 118, 7, 48);
   drawClock(ctx, 536, 196, variant === 1 ? 39 : 30);
-  // umbrella figure (difference: appears on the right)
-  ctx.fillStyle = 'rgba(255,220,150,0.10)';
+  // umbrella figure (difference: appears on the right). A pale wash behind
+  // the spot (both panels) keeps the dark silhouette readable.
+  ctx.fillStyle = 'rgba(160,200,240,0.10)';
   ctx.beginPath();
-  ctx.ellipse(558, 386, 52, 12, 0, 0, Math.PI * 2);
+  ctx.ellipse(558, 318, 46, 72, 0, 0, Math.PI * 2);
   ctx.fill();
-  if (variant === 1) drawUmbrellaFigure(ctx, 554, 384);
+  ctx.fillStyle = 'rgba(255,220,150,0.16)';
+  ctx.beginPath();
+  ctx.ellipse(558, 382, 52, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (variant === 1) drawUmbrellaFigure(ctx, 554, 376);
   // rain, identical in both panels
   const rndRain = makeRng(scene.seed + 61);
   ctx.strokeStyle = 'rgba(180,215,250,0.30)';
