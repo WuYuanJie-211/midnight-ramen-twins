@@ -333,26 +333,32 @@ function drawHud() {
   ctx.font = '13px Arial, sans-serif';
   const sceneLabel = state.mode === 'settlement' ? 'Run complete' : SCENES[state.scene].name;
   ctx.fillText(sceneLabel, 16, 44);
-  // found pips for this scene
-  const foundHere = state.mode === 'settlement' ? 7 : state.found[state.scene].size;
+  // found pips: one per difference in the scene, or all 21 (three groups
+  // of seven) on the settlement bar
+  const onSettlement = state.mode === 'settlement';
+  const pipTotal = onSettlement ? 21 : 7;
+  const foundHere = onSettlement ? 21 : state.found[state.scene].size;
   ctx.font = '700 12px Arial, sans-serif';
   ctx.fillStyle = '#9db2d4';
   ctx.fillText('FOUND', 330, 16);
-  for (let i = 0; i < 7; i++) {
-    const x = 338 + i * 24;
+  for (let i = 0; i < pipTotal; i++) {
+    const x = onSettlement ? 332 + i * 7.6 + Math.floor(i / 7) * 6 : 338 + i * 24;
+    const r = onSettlement ? 3.4 : 8;
     if (i < foundHere) {
       ctx.fillStyle = '#37e08b';
-      disc(ctx, x, 38, 8);
-      ctx.strokeStyle = '#0d2b1c';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(x - 4, 38);
-      ctx.lineTo(x - 1, 42);
-      ctx.lineTo(x + 5, 33);
-      ctx.stroke();
+      disc(ctx, x, 38, r);
+      if (!onSettlement) {
+        ctx.strokeStyle = '#0d2b1c';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x - 4, 38);
+        ctx.lineTo(x - 1, 42);
+        ctx.lineTo(x + 5, 33);
+        ctx.stroke();
+      }
     } else {
       ctx.strokeStyle = '#4d5f86';
-      ring(ctx, x, 38, 8, 2);
+      ring(ctx, x, 38, r, 2);
     }
   }
   ctx.fillStyle = '#f3e5c3';
@@ -424,15 +430,16 @@ function drawFoundMarkers(panel) {
     if (!rec) continue;
     const cx = PANEL_X[panel] + d.x + d.w / 2;
     const cy = PANEL_Y + d.y + d.h / 2;
-    const rx = d.w / 2 + 5;
-    const ry = d.h / 2 + 5;
+    const rx = d.w / 2 + 2;
+    const ry = d.h / 2 + 2;
     const primary = rec.panel === panel;
     if (!primary) {
-      // Mirror echo: a small filled dot, never a second ring. One visible
-      // ring per find keeps the found counter checkable at thumbnail size.
-      ctx.fillStyle = 'rgba(8,20,14,0.55)';
+      // Mirror echo: a small neutral dot, never a second ring and never
+      // found-green. One visible ring per find keeps the found counter
+      // checkable at thumbnail size.
+      ctx.fillStyle = 'rgba(8,20,14,0.45)';
       disc(ctx, cx, cy, 6.5);
-      ctx.fillStyle = 'rgba(55,224,139,0.5)';
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
       disc(ctx, cx, cy, 4.5);
       continue;
     }
@@ -477,7 +484,7 @@ function drawHintRing(panel) {
   ctx.strokeStyle = 'rgba(255,217,138,0.9)';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.ellipse(cx, cy, (d.w / 2 + 12) * pulse, (d.h / 2 + 12) * pulse, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy, Math.min(d.w / 2 + 12, 60) * pulse, Math.min(d.h / 2 + 12, 60) * pulse, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 }
@@ -576,33 +583,31 @@ function drawLens() {
   ctx.arc(sx, sy, R, 0, Math.PI * 2);
   ctx.clip();
   const srcR = R / ZOOM;
+  // The glass shows the clean scene only: no markers inside, so the lens
+  // can never be counted as a found ring.
   ctx.drawImage(
     state.panels[lens.panel],
     lens.x - srcR, lens.y - srcR, srcR * 2, srcR * 2,
     sx - R, sy - R, R * 2, R * 2,
   );
-  // markers stay visible through the glass
-  ctx.translate(PANEL_X[lens.panel] - lens.x * ZOOM + lens.x, PANEL_Y - lens.y * ZOOM + lens.y);
-  ctx.scale(ZOOM, ZOOM);
-  ctx.translate(-PANEL_X[lens.panel], -PANEL_Y);
-  drawFoundMarkers(lens.panel);
   ctx.restore();
+  // White rim and handle: green means found, and only found.
   ctx.strokeStyle = '#0d1526';
-  ctx.lineWidth = 7;
-  ring(ctx, sx, sy, R, 7);
-  ctx.strokeStyle = '#c9a24d';
-  ring(ctx, sx, sy, R, 3);
+  ctx.lineWidth = 8;
+  ring(ctx, sx, sy, R, 8);
+  ctx.strokeStyle = '#f5f7fa';
+  ring(ctx, sx, sy, R, 4);
   ctx.strokeStyle = '#0d1526';
-  ctx.lineWidth = 9;
+  ctx.lineWidth = 10;
   ctx.beginPath();
   ctx.moveTo(sx + R * 0.72, sy + R * 0.72);
-  ctx.lineTo(sx + R * 0.72 + 34, sy + R * 0.72 + 34);
+  ctx.lineTo(sx + R * 0.72 + 24, sy + R * 0.72 + 24);
   ctx.stroke();
-  ctx.strokeStyle = '#c9a24d';
-  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#f5f7fa';
+  ctx.lineWidth = 5;
   ctx.beginPath();
   ctx.moveTo(sx + R * 0.72, sy + R * 0.72);
-  ctx.lineTo(sx + R * 0.72 + 34, sy + R * 0.72 + 34);
+  ctx.lineTo(sx + R * 0.72 + 24, sy + R * 0.72 + 24);
   ctx.stroke();
 }
 
@@ -812,7 +817,7 @@ function drawSettlement() {
   ctx.fillText(`Finds ${state.findPoints.toLocaleString('en-US')} · Scene bonuses ${state.bonusPoints}`, 776, 350);
   ctx.fillStyle = '#9db2d4';
   ctx.font = '13px Arial, sans-serif';
-  ctx.fillText('60 pts × combo · 15s chain · a miss breaks the chain', 776, 370);
+  ctx.fillText('60 pts × combo · 15s chain · a miss breaks the chain · 200 per scene', 776, 370);
   ctx.fillStyle = '#ffd98a';
   ctx.font = '700 26px Arial, sans-serif';
   ctx.fillText(`SCORE ${(state.findPoints + state.bonusPoints).toLocaleString('en-US')}`, 776, 398);
@@ -830,7 +835,7 @@ const SCRIPT = [
   { t: 76, find: 'lanterns', panel: 0 },
   { t: 84, find: 'noren', panel: 1 },
   { t: 93, find: 'bowl', panel: 1 },
-  { t: 102, miss: { panel: 0, x: 168, y: 344 } },
+  { t: 102, miss: { panel: 0, x: 196, y: 322 } },
   { t: 122, find: 'stool', panel: 0 },
   { t: 131, find: 'cat', panel: 1 },
   { t: 140, find: 'sign', panel: 0 },
@@ -879,10 +884,11 @@ function stageShot(n) {
     runScript(3); // three finds and the miss; clock reads 1:47 after the penalty
     state.missFx.age = 0.15;
     state.toast = null;
-    // Lens over the found noren (a colour difference: magnification cannot
-    // be mistaken for the difference itself). No crosshair on the cover:
-    // one pointer per frame.
-    state.lens = { on: true, panel: 1, x: 236, y: 196 };
+    // Lens over the lanterns (a count difference: three lanterns and the
+    // gap, magnified; the lanterns are the same size in both panels, so
+    // magnification cannot be mistaken for the difference itself).
+    // No crosshair on the cover: one pointer per frame.
+    state.lens = { on: true, panel: 1, x: 150, y: 74 };
     state.crosshair.on = false;
   } else if (n === 2) {
     runScript(9); // second scene, second find just landed

@@ -203,13 +203,13 @@ export const SCENES = [
     short: 'Fish Market',
     seed: 20261216,
     diffs: [
-      { id: 'fishcount', x: 28, y: 258, w: 248, h: 76, label: 'Six fish become five' },
+      { id: 'fishcount', x: 28, y: 258, w: 248, h: 76, label: 'Five fish become four' },
       { id: 'gull', x: 80, y: 36, w: 104, h: 60, label: 'A gull lands on the awning' },
       { id: 'cratecol', x: 296, y: 276, w: 164, h: 94, label: 'Crate turns rust-red' },
       { id: 'chalk', x: 420, y: 96, w: 160, h: 110, label: 'Chalkboard: 300 becomes 800' },
       { id: 'tower', x: 470, y: 222, w: 124, h: 166, label: 'Crate tower vanishes' },
       { id: 'reflect', x: 146, y: 342, w: 204, h: 50, label: 'Ground reflection dries up' },
-      { id: 'herofish', x: 198, y: 160, w: 218, h: 88, label: 'Hero fish faces the other way' },
+      { id: 'herofish', x: 184, y: 160, w: 244, h: 88, label: 'Hero fish faces the other way' },
     ],
   },
   {
@@ -218,8 +218,8 @@ export const SCENES = [
     short: 'Tram Station',
     seed: 20261217,
     diffs: [
-      { id: 'lamps', x: 30, y: 40, w: 432, h: 64, label: 'Four lamps become three' },
-      { id: 'umbrella', x: 512, y: 232, w: 92, h: 168, label: 'A figure with an umbrella appears' },
+      { id: 'lamps', x: 30, y: 40, w: 428, h: 64, label: 'Four lamps become three' },
+      { id: 'umbrella', x: 492, y: 232, w: 92, h: 168, label: 'A figure with an umbrella appears' },
       { id: 'blind', x: 116, y: 126, w: 204, h: 50, label: 'Destination blind turns green' },
       { id: 'linesign', x: 468, y: 26, w: 128, h: 104, label: 'LINE 3 becomes LINE 8' },
       { id: 'headlight', x: 230, y: 220, w: 66, h: 66, label: 'Near headlight goes out' },
@@ -773,7 +773,7 @@ export function paintFish(ctx, scene, variant) {
   ctx.fillStyle = 'rgba(170,210,225,0.6)';
   const rndIce = makeRng(scene.seed + 11);
   for (let i = 0; i < 22; i++) disc(ctx, 196 + rndIce() * 228, 230 + rndIce() * 22, 3 + rndIce() * 3);
-  drawFish(ctx, 307, 212, 152, variant === 1, '#5b84a6');
+  drawFish(ctx, 307, 212, 170, variant === 1, '#5b84a6');
   ctx.fillStyle = '#2e4048';
   ctx.fillRect(186, 332, 248, 8);
   // chalkboard (difference: 300 -> 800)
@@ -820,13 +820,30 @@ export function paintFish(ctx, scene, variant) {
     ctx.stroke();
   }
   if (variant === 0) drawCrateStack(ctx, 478, 388, 108, 3, '#7a8b6f');
-  // fish crate row (difference: count, slot 5 empty on the right)
+  // fish crate row (difference: count; slot 4 is a dark hollow on the right)
   ctx.fillStyle = '#6f5942';
   rr(ctx, 36, 258, 236, 76, 5);
   ctx.fill();
   ctx.fillStyle = '#eef6f8';
   rr(ctx, 42, 264, 224, 40, 5);
   ctx.fill();
+  if (variant === 1) {
+    // the empty slot: a wide dark hollow pressed into the ice, so the
+    // change reads as a gap at thumbnail size, not a missing fish
+    ctx.save();
+    rr(ctx, 42, 264, 224, 40, 5);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(38,62,84,0.9)';
+    ctx.beginPath();
+    ctx.ellipse(198, 288, 42, 27, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(140,175,205,0.8)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(198, 288, 42, 27, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
   ctx.strokeStyle = '#4d3d2c';
   ctx.lineWidth = 3;
   rr(ctx, 36, 258, 236, 76, 5);
@@ -835,22 +852,11 @@ export function paintFish(ctx, scene, variant) {
   ctx.moveTo(36, 312);
   ctx.lineTo(272, 312);
   ctx.stroke();
-  for (let i = 0; i < 6; i++) {
-    if (variant === 1 && i === 4) {
-      // the empty slot: a fish-shaped hollow pressed into the ice
-      ctx.fillStyle = 'rgba(165,200,225,0.65)';
-      ctx.beginPath();
-      ctx.ellipse(62 + i * 37, 288, 23, 10, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(70,105,135,0.85)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(62 + i * 37, 288, 23, 10, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      continue;
-    }
-    drawFish(ctx, 62 + i * 37, 286, 44, false, i % 2 ? '#5b84a6' : '#4a7295');
-  }
+  const crateSlots = [66, 110, 154, 198, 242];
+  crateSlots.forEach((fx, i) => {
+    if (variant === 1 && i === 3) return;
+    drawFish(ctx, fx, 286, 40, false, i % 2 ? '#5b84a6' : '#4a7295');
+  });
   // big crate (difference: colour)
   const crateCol = variant === 1 ? '#dd7f47' : '#226b6b';
   ctx.fillStyle = crateCol;
@@ -1049,7 +1055,7 @@ export function paintTram(ctx, scene, variant) {
     ctx.stroke();
     if (lit) {
       ctx.fillStyle = 'rgba(255,220,150,0.18)';
-      disc(ctx, lx, 72, 30);
+      disc(ctx, lx, 72, 27);
       ctx.fillStyle = '#ffe9b8';
       disc(ctx, lx, 72, 11);
       ctx.fillStyle = '#fff7dd';
@@ -1214,13 +1220,13 @@ export function paintTram(ctx, scene, variant) {
   // the spot (both panels) keeps the dark silhouette readable.
   ctx.fillStyle = 'rgba(160,200,240,0.10)';
   ctx.beginPath();
-  ctx.ellipse(558, 318, 46, 72, 0, 0, Math.PI * 2);
+  ctx.ellipse(538, 318, 46, 72, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = 'rgba(255,220,150,0.16)';
   ctx.beginPath();
-  ctx.ellipse(558, 382, 52, 12, 0, 0, Math.PI * 2);
+  ctx.ellipse(538, 382, 52, 12, 0, 0, Math.PI * 2);
   ctx.fill();
-  if (variant === 1) drawUmbrellaFigure(ctx, 554, 376);
+  if (variant === 1) drawUmbrellaFigure(ctx, 534, 376);
   // rain, identical in both panels
   const rndRain = makeRng(scene.seed + 61);
   ctx.strokeStyle = 'rgba(180,215,250,0.30)';
