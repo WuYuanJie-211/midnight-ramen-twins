@@ -828,19 +828,18 @@ export function paintFish(ctx, scene, variant) {
   rr(ctx, 42, 264, 224, 40, 5);
   ctx.fill();
   if (variant === 1) {
-    // the empty slot: a wide dark hollow pressed into the ice, so the
-    // change reads as a gap at thumbnail size, not a missing fish
+    // the empty slot: a wide dark slot pressed into the ice (rounded
+    // rectangle, not a fish silhouette), so the change reads as a gap at
+    // thumbnail size
     ctx.save();
     rr(ctx, 42, 264, 224, 40, 5);
     ctx.clip();
     ctx.fillStyle = 'rgba(38,62,84,0.9)';
-    ctx.beginPath();
-    ctx.ellipse(198, 288, 42, 27, 0, 0, Math.PI * 2);
+    rr(ctx, 156, 266, 84, 44, 10);
     ctx.fill();
     ctx.strokeStyle = 'rgba(140,175,205,0.8)';
     ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(198, 288, 42, 27, 0, 0, Math.PI * 2);
+    rr(ctx, 156, 266, 84, 44, 10);
     ctx.stroke();
     ctx.restore();
   }

@@ -828,10 +828,11 @@ function drawSettlement() {
   ctx.fillText(`Finds ${state.findPoints.toLocaleString('en-US')} · Scene bonuses ${state.bonusPoints}`, 776, 350);
   ctx.fillStyle = '#9db2d4';
   ctx.font = '13px Arial, sans-serif';
-  ctx.fillText('60 pts × combo · 15s chain · a miss breaks the chain · 200 per scene', 776, 370);
+  ctx.fillText('60 pts × combo (max ×5) · 15s chain · 200 per scene', 776, 366);
+  ctx.fillText('a miss adds 5 seconds and breaks the chain', 776, 383);
   ctx.fillStyle = '#ffd98a';
   ctx.font = '700 26px Arial, sans-serif';
-  ctx.fillText(`SCORE ${(state.findPoints + state.bonusPoints).toLocaleString('en-US')}`, 776, 398);
+  ctx.fillText(`SCORE ${(state.findPoints + state.bonusPoints).toLocaleString('en-US')}`, 776, 408);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#37e08b';
   ctx.font = '700 16px Arial, sans-serif';
@@ -895,11 +896,10 @@ function stageShot(n) {
     runScript(3); // three finds and the miss; clock reads 1:47 after the penalty
     state.missFx.age = 0.15;
     state.toast = null;
-    // Lens over the lanterns (a count difference: three lanterns and the
-    // gap, magnified; the lanterns are the same size in both panels, so
-    // magnification cannot be mistaken for the difference itself).
-    // No crosshair on the cover: one pointer per frame.
-    state.lens = { on: true, panel: 1, x: 150, y: 74 };
+    // Lens over the shelf bottles (ordinary props, no difference under the
+    // glass): magnification is demonstrated without hiding any difference
+    // or echo dot. No crosshair on the cover: one pointer per frame.
+    state.lens = { on: true, panel: 1, x: 140, y: 200 };
     state.crosshair.on = false;
   } else if (n === 2) {
     runScript(9); // second scene, second find just landed
