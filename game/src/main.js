@@ -10,8 +10,19 @@ import { PANEL_W, PANEL_H, SCENES, paintScene, rr, disc, ring } from './scenes.j
 const VIEW_W = 1280;
 const VIEW_H = 480;
 const HUD_H = 64;
-const PANEL_X = [0, 660];
+// v6 layout: the twin panels render slightly scaled so a found-list bar
+// fits along the bottom edge, and the gutter widens into a gold divider.
+// Panel-local coordinates (620x416) never change; only the display
+// transform does.
+const PANEL_SCALE = 382 / 416;
+const PANEL_DW = Math.round(PANEL_W * PANEL_SCALE); // 569
+const PANEL_DH = 382;
+const PANEL_X = [36, 675];
 const PANEL_Y = HUD_H;
+const BAR_Y = PANEL_Y + PANEL_DH; // 446, found-list bar to the bottom edge
+
+function sxOf(panel, x) { return PANEL_X[panel] + x * PANEL_SCALE; }
+function syOf(y) { return PANEL_Y + y * PANEL_SCALE; }
 const COMBO_WINDOW = 15; // seconds between finds to keep the chain
 const MISS_PENALTY = 5; // seconds added per wrong click
 const BASE_POINTS = 60;
@@ -230,8 +241,8 @@ function toPanel(clientX, clientY) {
   const x = ((clientX - r.left) / r.width) * VIEW_W;
   const y = ((clientY - r.top) / r.height) * VIEW_H;
   for (let p = 0; p < 2; p++) {
-    if (x >= PANEL_X[p] && x < PANEL_X[p] + PANEL_W && y >= PANEL_Y && y < PANEL_Y + PANEL_H) {
-      return { panel: p, x: x - PANEL_X[p], y: y - PANEL_Y, sx: x, sy: y };
+    if (x >= PANEL_X[p] && x < PANEL_X[p] + PANEL_DW && y >= PANEL_Y && y < PANEL_Y + PANEL_DH) {
+      return { panel: p, x: (x - PANEL_X[p]) / PANEL_SCALE, y: (y - PANEL_Y) / PANEL_SCALE, sx: x, sy: y };
     }
   }
   return { panel: -1, x: 0, y: 0, sx: x, sy: y };
@@ -335,52 +346,64 @@ function drawHud() {
   ctx.fillStyle = '#232f4d';
   ctx.fillRect(0, HUD_H - 2, VIEW_W, 2);
   ctx.textBaseline = 'middle';
-  // title + scene name
+  const onSettlement = state.mode === 'settlement';
+  // title
   ctx.textAlign = 'left';
   ctx.fillStyle = '#f3e5c3';
-  ctx.font = '700 17px Georgia, serif';
-  ctx.fillText('MIDNIGHT RAMEN TWINS', 16, 20);
+  ctx.font = '700 16px Georgia, serif';
+  ctx.fillText('MIDNIGHT RAMEN TWINS', 16, 16);
   ctx.fillStyle = '#9db2d4';
-  ctx.font = '13px Arial, sans-serif';
-  const sceneLabel = state.mode === 'settlement' ? 'Run complete' : SCENES[state.scene].name;
-  ctx.fillText(sceneLabel, 16, 44);
-  // found pips: one per difference in the scene, or all 21 (three groups
-  // of seven) on the settlement bar
-  const onSettlement = state.mode === 'settlement';
-  const pipTotal = onSettlement ? 21 : 7;
-  const foundHere = onSettlement ? 21 : state.found[state.scene].size;
-  ctx.font = '700 12px Arial, sans-serif';
-  ctx.fillStyle = '#9db2d4';
-  ctx.fillText('FOUND', 330, 16);
-  for (let i = 0; i < pipTotal; i++) {
-    const x = onSettlement ? 332 + i * 7.6 + Math.floor(i / 7) * 6 : 338 + i * 24;
-    const r = onSettlement ? 3.4 : 8;
-    if (i < foundHere) {
-      ctx.fillStyle = '#37e08b';
-      disc(ctx, x, 38, r);
-      if (!onSettlement) {
-        ctx.strokeStyle = '#0d2b1c';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(x - 4, 38);
-        ctx.lineTo(x - 1, 42);
-        ctx.lineTo(x + 5, 33);
-        ctx.stroke();
-      }
-    } else {
-      ctx.strokeStyle = '#4d5f86';
-      ring(ctx, x, 38, r, 2);
-    }
-  }
-  ctx.fillStyle = '#f3e5c3';
-  ctx.font = '700 16px Arial, sans-serif';
-  ctx.fillText(state.mode === 'settlement' ? '21/21' : `${foundHere}/7`, 510, 38);
-  // remaining counter, the largest element in the bar
+  ctx.font = '700 11px Arial, sans-serif';
+  ctx.fillText(onSettlement ? 'RUN COMPLETE' : SCENES[state.scene].name.toUpperCase(), 330, 16);
+  // scene tab strip (v6): one pill per scene with its found count, so the
+  // breadth of the run is visible in every frame. The active tab is gold,
+  // a cleared scene is green with a check, a scene still to come is dim.
+  SCENES.forEach((scene, i) => {
+    const tx = 16 + i * 164;
+    const ty = 30;
+    const tw = 156;
+    const th = 26;
+    const n = state.found[i].size;
+    const done = n === scene.diffs.length;
+    const active = !onSettlement && state.scene === i;
+    ctx.fillStyle = active ? '#ffc93c' : done ? '#14532d' : '#232f4d';
+    rr(ctx, tx, ty, tw, th, 13);
+    ctx.fill();
+    ctx.strokeStyle = active ? '#ffe9a8' : done ? '#37e08b' : '#3d4f78';
+    ctx.lineWidth = 1.8;
+    rr(ctx, tx, ty, tw, th, 13);
+    ctx.stroke();
+    ctx.fillStyle = active ? '#1a1405' : done ? '#7dffb0' : '#9db2d4';
+    ctx.font = '700 13px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${done ? '✓ ' : ''}${i + 1} ${scene.short.toUpperCase()} ${n}/7`, tx + tw / 2, ty + th / 2 + 1);
+  });
+  ctx.textAlign = 'left';
+  // remaining counter, the largest element in the bar, with seven found
+  // pips beneath it
+  const foundHere = onSettlement ? 7 : state.found[state.scene].size;
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffd98a';
-  ctx.font = '700 34px Arial, sans-serif';
-  const left = state.mode === 'settlement' ? 0 : sceneLeft();
-  ctx.fillText(`${left} LEFT`, 640, 33);
+  ctx.font = onSettlement ? '700 26px Arial, sans-serif' : '700 32px Arial, sans-serif';
+  const left = onSettlement ? 0 : sceneLeft();
+  ctx.fillText(onSettlement ? 'ALL 21 FOUND' : `${left} LEFT`, 640, 26);
+  for (let i = 0; i < 7; i++) {
+    const x = 640 + (i - 3) * 20;
+    if (i < foundHere) {
+      ctx.fillStyle = '#ffc93c';
+      disc(ctx, x, 50, 6);
+      ctx.strokeStyle = '#1a1405';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(x - 3, 50);
+      ctx.lineTo(x - 1, 53);
+      ctx.lineTo(x + 3.5, 46.5);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = '#4d5f86';
+      ring(ctx, x, 50, 6, 2);
+    }
+  }
   // timer
   ctx.textAlign = 'left';
   ctx.fillStyle = '#9db2d4';
@@ -429,57 +452,51 @@ function drawHud() {
   // total progress: 21 segments along the bar's foot
   const total = totalFound();
   for (let i = 0; i < 21; i++) {
-    ctx.fillStyle = i < total ? '#37e08b' : '#3d4f78';
-    ctx.fillRect(16 + i * 59.4, HUD_H - 5, 54, 2);
+    ctx.fillStyle = i < total ? '#ffc93c' : '#3d4f78';
+    ctx.fillRect(16 + i * 59.4, HUD_H - 4, 54, 2);
   }
 }
 
 function drawFoundMarkers(panel) {
+  // v6: every find gets a thick gold ring on BOTH panels with a green
+  // check badge at the ring's top-right. The ring is drawn with a dark
+  // under-stroke so it survives thumbnail downscaling on bright and dark
+  // scenes alike; the badge carries the find order.
   const scene = SCENES[state.scene];
   for (const d of scene.diffs) {
     const rec = state.found[state.scene].get(d.id);
     if (!rec) continue;
-    const cx = PANEL_X[panel] + d.x + d.w / 2;
-    const cy = PANEL_Y + d.y + d.h / 2;
-    const rx = d.w / 2 + 2;
-    const ry = d.h / 2 + 2;
-    const primary = rec.panel === panel;
-    if (!primary) {
-      // Mirror echo: a small neutral dot, never a second ring and never
-      // found-green. One visible ring per find keeps the found counter
-      // checkable at thumbnail size.
-      ctx.fillStyle = 'rgba(8,20,14,0.45)';
-      disc(ctx, cx, cy, 6.5);
-      ctx.fillStyle = 'rgba(255,255,255,0.4)';
-      disc(ctx, cx, cy, 4.5);
-      continue;
-    }
+    const cx = sxOf(panel, d.x + d.w / 2);
+    const cy = syOf(d.y + d.h / 2);
+    const rx = (d.w / 2 + 7) * PANEL_SCALE;
+    const ry = (d.h / 2 + 7) * PANEL_SCALE;
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(8,20,14,0.85)';
-    ctx.lineWidth = 6.5;
+    ctx.strokeStyle = 'rgba(10,8,2,0.9)';
+    ctx.lineWidth = 12;
     ctx.stroke();
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = '#37e08b';
-    ctx.lineWidth = 3.4;
+    ctx.strokeStyle = '#ffc93c';
+    ctx.lineWidth = 7;
     ctx.stroke();
-    if (primary) {
-      const bx = cx + rx * 0.72;
-      const by = cy - ry * 0.78;
-      ctx.fillStyle = '#0d2b1c';
-      rr(ctx, bx - 17, by - 13, 34, 26, 13);
-      ctx.fill();
-      ctx.strokeStyle = '#37e08b';
-      ctx.lineWidth = 2;
-      rr(ctx, bx - 17, by - 13, 34, 26, 13);
-      ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '700 16px Arial, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`✓${rec.order}`, bx, by + 1);
-    }
+    // green check badge, clamped inside the panel's display box
+    let bx = cx + rx * 0.74;
+    let by = cy - ry * 0.8;
+    bx = Math.max(PANEL_X[panel] + 20, Math.min(PANEL_X[panel] + PANEL_DW - 20, bx));
+    by = Math.max(PANEL_Y + 16, Math.min(PANEL_Y + PANEL_DH - 16, by));
+    ctx.fillStyle = '#12b76a';
+    rr(ctx, bx - 19, by - 14, 38, 28, 14);
+    ctx.fill();
+    ctx.strokeStyle = '#06281a';
+    ctx.lineWidth = 2.4;
+    rr(ctx, bx - 19, by - 14, 38, 28, 14);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 17px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`✓${rec.order}`, bx, by + 1);
   }
 }
 
@@ -487,15 +504,22 @@ function drawHintRing(panel) {
   if (!state.hintFx) return;
   const d = SCENES[state.scene].diffs.find((x) => x.id === state.hintFx.diffId);
   if (!d) return;
-  const cx = PANEL_X[panel] + d.x + d.w / 2;
-  const cy = PANEL_Y + d.y + d.h / 2;
+  const cx = sxOf(panel, d.x + d.w / 2);
+  const cy = syOf(d.y + d.h / 2);
   const pulse = 1 + 0.09 * Math.sin(state.hintFx.age * 6);
+  // v6: the hint ring is dashed cyan so it can never be mistaken for a
+  // solid gold found ring.
   ctx.save();
-  ctx.setLineDash([9, 7]);
-  ctx.strokeStyle = 'rgba(255,217,138,0.9)';
-  ctx.lineWidth = 3;
+  ctx.setLineDash([11, 8]);
+  ctx.strokeStyle = 'rgba(8,20,30,0.85)';
+  ctx.lineWidth = 7;
   ctx.beginPath();
-  ctx.ellipse(cx, cy, Math.min(d.w / 2 + 12, 60) * pulse, Math.min(d.h / 2 + 12, 60) * pulse, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy, Math.min(d.w / 2 + 14, 62) * PANEL_SCALE * pulse, Math.min(d.h / 2 + 14, 62) * PANEL_SCALE * pulse, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = '#4dd8ff';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, Math.min(d.w / 2 + 14, 62) * PANEL_SCALE * pulse, Math.min(d.h / 2 + 14, 62) * PANEL_SCALE * pulse, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 }
@@ -504,8 +528,8 @@ function drawMissFx() {
   if (!state.missFx || state.missFx.age > 0.9) return;
   const { panel, x, y, age } = state.missFx;
   const alpha = 1 - age / 0.9;
-  const sx = PANEL_X[panel] + x;
-  const sy = PANEL_Y + y;
+  const sx = sxOf(panel, x);
+  const sy = syOf(y);
   ctx.strokeStyle = `rgba(20,6,4,${0.85 * alpha})`;
   ctx.lineWidth = 9;
   ctx.beginPath();
@@ -538,14 +562,14 @@ function drawToast() {
   if (!state.toast || state.toast.age > 1.3) return;
   const { text, panel, x, y, age } = state.toast;
   const alpha = age < 0.9 ? 1 : 1 - (age - 0.9) / 0.4;
-  const sx = PANEL_X[panel] + x;
-  const sy = PANEL_Y + y - age * 22;
+  const sx = sxOf(panel, x);
+  const sy = syOf(y) - age * 22;
   ctx.font = '700 24px Arial, sans-serif';
   const w = ctx.measureText(text).width + 26;
-  ctx.fillStyle = `rgba(13,43,28,${0.88 * alpha})`;
+  ctx.fillStyle = `rgba(26,20,5,${0.9 * alpha})`;
   rr(ctx, sx - w / 2, sy - 17, w, 34, 17);
   ctx.fill();
-  ctx.strokeStyle = `rgba(55,224,139,${alpha})`;
+  ctx.strokeStyle = `rgba(255,201,60,${alpha})`;
   ctx.lineWidth = 2;
   rr(ctx, sx - w / 2, sy - 17, w, 34, 17);
   ctx.stroke();
@@ -558,8 +582,8 @@ function drawToast() {
 function drawCrosshair() {
   const c = state.crosshair;
   if (!c.on) return;
-  const sx = PANEL_X[c.panel] + c.x;
-  const sy = PANEL_Y + c.y;
+  const sx = sxOf(c.panel, c.x);
+  const sy = syOf(c.y);
   // A plain cross with a centre dot: the same shape in every frame, so it
   // never reads as a resting lens.
   ctx.strokeStyle = 'rgba(8,14,26,0.85)';
@@ -587,13 +611,13 @@ function drawLens() {
   if (!lens.on || !state.panels[lens.panel]) return;
   const R = 90;
   const ZOOM = 2.2;
-  const sx = PANEL_X[lens.panel] + lens.x;
-  const sy = PANEL_Y + lens.y;
+  const sx = sxOf(lens.panel, lens.x);
+  const sy = syOf(lens.y);
   ctx.save();
   ctx.beginPath();
   ctx.arc(sx, sy, R, 0, Math.PI * 2);
   ctx.clip();
-  const srcR = R / ZOOM;
+  const srcR = R / ZOOM / PANEL_SCALE;
   // The glass shows the clean scene only: no markers inside, so the lens
   // can never be counted as a found ring.
   ctx.drawImage(
@@ -639,24 +663,77 @@ function drawBanner() {
   ctx.fillText(state.banner.text, 640, 229);
 }
 
+function foundNames(sceneIndex) {
+  const found = state.found[sceneIndex];
+  return SCENES[sceneIndex].diffs
+    .filter((d) => found.has(d.id))
+    .sort((a, b) => found.get(a.id).order - found.get(b.id).order)
+    .map((d) => d.short);
+}
+
+function drawFoundBar() {
+  // v6: a bottom strip naming every difference found so far in words, in
+  // the order they were found. The strip is part of the game frame, so it
+  // is legible in play and in every screenshot.
+  ctx.fillStyle = '#0d1526';
+  ctx.fillRect(0, BAR_Y, VIEW_W, VIEW_H - BAR_Y);
+  ctx.fillStyle = '#ffc93c';
+  ctx.fillRect(0, BAR_Y, VIEW_W, 2);
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  const names = foundNames(state.scene);
+  const label = names.length ? `FOUND: ${names.join(' · ')}` : 'FOUND: click where the two pictures differ';
+  let size = 16;
+  ctx.font = `700 ${size}px Arial, sans-serif`;
+  while (ctx.measureText(label).width > 1020 && size > 12) {
+    size--;
+    ctx.font = `700 ${size}px Arial, sans-serif`;
+  }
+  ctx.fillStyle = '#f3e5c3';
+  ctx.fillText(label, 16, BAR_Y + 18);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#ffd98a';
+  ctx.font = '700 16px Arial, sans-serif';
+  ctx.fillText(`${names.length}/7 · ${sceneLeft()} TO GO`, VIEW_W - 16, BAR_Y + 18);
+}
+
 function drawPlay() {
   ctx.fillStyle = '#0b0e16';
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   for (let p = 0; p < 2; p++) {
-    if (state.panels[p]) ctx.drawImage(state.panels[p], PANEL_X[p], PANEL_Y);
-    ctx.strokeStyle = '#232f4d';
+    if (state.panels[p]) ctx.drawImage(state.panels[p], PANEL_X[p], PANEL_Y, PANEL_DW, PANEL_DH);
+    ctx.strokeStyle = '#3d4f78';
     ctx.lineWidth = 2;
-    ctx.strokeRect(PANEL_X[p] + 1, PANEL_Y + 1, PANEL_W - 2, PANEL_H - 2);
+    ctx.strokeRect(PANEL_X[p] + 1, PANEL_Y + 1, PANEL_DW - 2, PANEL_DH - 2);
     drawFoundMarkers(p);
     drawHintRing(p);
   }
-  // centre gutter label
-  ctx.fillStyle = '#0b0e16';
-  ctx.fillRect(620, PANEL_Y, 40, PANEL_H);
+  // v6 centre divider: a gold spine between the twins with chevrons, so
+  // the two pictures read as a pair at any size.
+  const gx = PANEL_X[0] + PANEL_DW;
+  const gw = PANEL_X[1] - gx;
+  ctx.fillStyle = '#0d1526';
+  ctx.fillRect(gx, PANEL_Y, gw, PANEL_DH);
+  ctx.fillStyle = '#ffc93c';
+  ctx.fillRect(639, PANEL_Y, 3, PANEL_DH);
+  ctx.strokeStyle = '#ffc93c';
+  ctx.lineWidth = 3;
+  for (let y = PANEL_Y + 26; y < PANEL_Y + PANEL_DH - 10; y += 44) {
+    ctx.beginPath();
+    ctx.moveTo(628, y);
+    ctx.lineTo(640, y + 8);
+    ctx.lineTo(628, y + 16);
+    ctx.moveTo(652, y);
+    ctx.lineTo(640, y + 8);
+    ctx.lineTo(652, y + 16);
+    ctx.stroke();
+  }
   ctx.save();
-  ctx.translate(640, PANEL_Y + PANEL_H / 2);
+  ctx.translate(640, PANEL_Y + PANEL_DH / 2);
   ctx.rotate(-Math.PI / 2);
-  ctx.fillStyle = '#5d7196';
+  ctx.fillStyle = '#0d1526';
+  ctx.fillRect(-118, -13, 236, 26);
+  ctx.fillStyle = '#ffd98a';
   ctx.font = '700 15px Arial, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('SPOT THE DIFFERENCE', 0, 5);
@@ -666,6 +743,7 @@ function drawPlay() {
   drawCrosshair();
   drawLens();
   drawBanner();
+  drawFoundBar();
   drawHud();
 }
 
@@ -693,8 +771,8 @@ function drawTitle() {
   const lines = [
     'Two near-identical pictures. Click either one where they differ.',
     'A wrong click costs +5 seconds. Chain finds to raise your combo (×5 max).',
-    'Hold the mouse (or L) for a magnifying lens. Arrows + Enter play by keyboard.',
-    'H spends a hint — you carry three. Clear all 21 for the settlement card.',
+    'Gold rings mark your finds on both pictures; the bottom bar names them.',
+    'Hold the mouse (or L) for a lens. H spends a hint — you carry three.',
   ];
   lines.forEach((line, i) => ctx.fillText(line, 640, 228 + i * 26));
   ctx.fillStyle = '#37e08b';
@@ -730,130 +808,150 @@ function settlementStrips() {
 }
 
 function drawSettlement() {
+  // v6 settlement: scene cards on the left, a Difference Journal naming
+  // all 21 differences in words on the right, and one stats bar carrying
+  // the grade, total time, accuracy and score from the same run numbers.
   ctx.fillStyle = '#0b0e16';
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-  // three scene strips: both panels, small, with their 7/7 and time
   const strips = settlementStrips();
   SCENES.forEach((scene, i) => {
-    const y = 84 + i * 118;
+    const y = 76 + i * 112;
     ctx.fillStyle = '#131c31';
-    rr(ctx, 24, y, 700, 106, 10);
+    rr(ctx, 16, y, 420, 104, 10);
     ctx.fill();
-    // one thumbnail per scene: the settlement reads as a card, not gameplay
-    ctx.drawImage(strips[i][1], 40, y + 8, 134, 90);
     ctx.strokeStyle = '#2a3757';
-    ctx.strokeRect(40, y + 8, 134, 90);
+    ctx.lineWidth = 1.6;
+    rr(ctx, 16, y, 420, 104, 10);
+    ctx.stroke();
+    ctx.drawImage(strips[i][1], 28, y + 10, 126, 84);
+    ctx.strokeStyle = '#3d4f78';
+    ctx.strokeRect(28, y + 10, 126, 84);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#f3e5c3';
     ctx.font = '700 19px Georgia, serif';
-    ctx.fillText(scene.short, 196, y + 30);
+    ctx.fillText(scene.short, 168, y + 26);
     ctx.fillStyle = '#37e08b';
     ctx.font = '700 17px Arial, sans-serif';
-    ctx.fillText('✓ 7/7', 196, y + 56);
+    ctx.fillText('✓ 7/7', 168, y + 52);
     ctx.fillStyle = '#ffffff';
-    ctx.font = '700 20px "Courier New", monospace';
-    ctx.fillText(fmtTime(state.sceneTimes[i] || 0), 280, y + 56);
+    ctx.font = '700 19px "Courier New", monospace';
+    ctx.fillText(fmtTime(state.sceneTimes[i] || 0), 238, y + 52);
     ctx.fillStyle = '#ffd98a';
-    ctx.font = '700 17px Arial, sans-serif';
-    ctx.fillText(`${(state.scenePoints[i] || 0).toLocaleString('en-US')} pts`, 370, y + 56);
-    ctx.fillStyle = '#9db2d4';
-    ctx.font = '13px Arial, sans-serif';
-    ctx.fillText('all seven found', 196, y + 80);
-    // the scene's seven find badges, in the order they were found
+    ctx.font = '700 16px Arial, sans-serif';
+    ctx.fillText(`${(state.scenePoints[i] || 0).toLocaleString('en-US')} pts`, 316, y + 52);
     for (let k = 0; k < 7; k++) {
-      const bx = 512 + k * 26;
-      const by = y + 53;
-      ctx.fillStyle = '#0d2b1c';
+      const bx = 180 + k * 30;
+      const by = y + 80;
+      ctx.fillStyle = '#ffc93c';
       disc(ctx, bx, by, 11);
-      ctx.strokeStyle = '#37e08b';
+      ctx.strokeStyle = '#1a1405';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.arc(bx, by, 11, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = '#1a1405';
       ctx.font = '700 12px Arial, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(`${k + 1}`, bx, by + 1);
     }
     ctx.textAlign = 'left';
   });
-  // stats card
+  // Difference Journal: every difference, named, seven per scene.
   ctx.fillStyle = '#131c31';
-  rr(ctx, 748, 84, 508, 342, 12);
+  rr(ctx, 452, 76, 812, 330, 12);
   ctx.fill();
   ctx.strokeStyle = '#c9a24d';
   ctx.lineWidth = 2.5;
-  rr(ctx, 748, 84, 508, 342, 12);
+  rr(ctx, 452, 76, 812, 330, 12);
   ctx.stroke();
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#f3e5c3';
-  ctx.font = '700 30px Georgia, serif';
-  ctx.fillText('ALL 21 FOUND', 1002, 122);
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
   ctx.fillStyle = '#ffd98a';
-  ctx.font = '700 74px Georgia, serif';
-  ctx.fillText(gradeLetter(), 838, 196);
-  ctx.fillStyle = '#9db2d4';
-  ctx.font = '700 13px Arial, sans-serif';
-  ctx.fillText('GRADE', 838, 240);
-  const clean = state.clock - state.misses * MISS_PENALTY;
-  const rows = [
-    ['Total time', fmtTime(state.clock)],
-    ['Clean time', fmtTime(clean)],
-    ['Penalties', `+${fmtTime(state.misses * MISS_PENALTY)} (${state.misses} ${state.misses === 1 ? 'miss' : 'misses'})`],
-    ['Accuracy', `${accuracyPct()}% (${totalFound()}/${state.clicks})`],
-    ['Hints used', `${3 - state.hintsLeft} of 3`],
-    ['Best combo', `×${state.bestMult}`],
-  ];
-  ctx.font = '16px Arial, sans-serif';
-  rows.forEach(([k, v], i) => {
-    const y = 162 + i * 27;
+  ctx.font = '700 22px Georgia, serif';
+  ctx.fillText('DIFFERENCE JOURNAL', 476, 100);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#37e08b';
+  ctx.font = '700 18px Arial, sans-serif';
+  ctx.fillText('21 / 21 FOUND', 1240, 100);
+  SCENES.forEach((scene, i) => {
+    const gy = 122 + i * 96;
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#9db2d4';
-    ctx.fillText(k, 922, y);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#f3e5c3';
     ctx.font = '700 16px Arial, sans-serif';
-    ctx.fillText(v, 1232, y);
-    ctx.font = '16px Arial, sans-serif';
+    ctx.fillText(`${i + 1} · ${scene.short}`, 476, gy);
+    ctx.fillStyle = '#37e08b';
+    ctx.font = '700 14px Arial, sans-serif';
+    ctx.fillText('7/7', 660, gy);
+    scene.diffs.forEach((d, k) => {
+      const colX = k < 4 ? 476 : 876;
+      const rowY = gy + 22 + (k % 4) * 19;
+      ctx.fillStyle = '#ffc93c';
+      ctx.font = '700 15px Arial, sans-serif';
+      ctx.fillText('✓', colX, rowY);
+      ctx.fillStyle = '#e6eefc';
+      ctx.font = '15px Arial, sans-serif';
+      ctx.fillText(d.short, colX + 22, rowY);
+    });
   });
-  ctx.strokeStyle = '#2a3757';
-  ctx.beginPath();
-  ctx.moveTo(776, 332);
-  ctx.lineTo(1228, 332);
+  // stats bar: grade, total time, accuracy, hints, best combo, score.
+  ctx.fillStyle = '#131c31';
+  rr(ctx, 16, 416, 1248, 54, 12);
+  ctx.fill();
+  ctx.strokeStyle = '#c9a24d';
+  ctx.lineWidth = 2.5;
+  rr(ctx, 16, 416, 1248, 54, 12);
   ctx.stroke();
+  ctx.fillStyle = '#ffc93c';
+  disc(ctx, 54, 443, 23);
+  ctx.strokeStyle = '#1a1405';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(54, 443, 23, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#1a1405';
+  ctx.font = '700 27px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(gradeLetter(), 54, 444);
   ctx.textAlign = 'left';
   ctx.fillStyle = '#9db2d4';
-  ctx.font = '15px Arial, sans-serif';
-  ctx.fillText(`Finds ${state.findPoints.toLocaleString('en-US')} · Scene bonuses ${state.bonusPoints}`, 776, 350);
+  ctx.font = '700 11px Arial, sans-serif';
+  ctx.fillText('GRADE', 86, 430);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 17px Arial, sans-serif';
+  const clean = state.clock - state.misses * MISS_PENALTY;
+  ctx.fillText(
+    `TIME ${fmtTime(state.clock)} · ACCURACY ${accuracyPct()}% (${totalFound()}/${state.clicks}) · HINTS ${3 - state.hintsLeft}/3 · BEST ×${state.bestMult}`,
+    86, 452,
+  );
   ctx.fillStyle = '#9db2d4';
-  ctx.font = '13px Arial, sans-serif';
-  ctx.fillText('60 pts × combo (max ×5) · 15s chain · 200 per scene', 776, 366);
-  ctx.fillText('a miss adds 5 seconds and breaks the chain', 776, 383);
+  ctx.font = '12px Arial, sans-serif';
+  ctx.fillText(`clean ${fmtTime(clean)} · penalties +${fmtTime(state.misses * MISS_PENALTY)} (${state.misses} ${state.misses === 1 ? 'miss' : 'misses'}) · 60 pts × combo (max ×5) · 200 per scene`, 300, 430);
+  ctx.textAlign = 'right';
   ctx.fillStyle = '#ffd98a';
-  ctx.font = '700 26px Arial, sans-serif';
-  ctx.fillText(`SCORE ${(state.findPoints + state.bonusPoints).toLocaleString('en-US')}`, 776, 408);
-  ctx.textAlign = 'center';
+  ctx.font = '700 25px Arial, sans-serif';
+  ctx.fillText(`SCORE ${(state.findPoints + state.bonusPoints).toLocaleString('en-US')}`, 1246, 438);
   ctx.fillStyle = '#37e08b';
-  ctx.font = '700 16px Arial, sans-serif';
-  ctx.fillText('PRESS ENTER TO PLAY AGAIN', 640, 456);
+  ctx.font = '700 12px Arial, sans-serif';
+  ctx.fillText('PRESS ENTER TO PLAY AGAIN', 1246, 458);
   drawHud();
 }
 
 // ---- screenshot staging: one continuous run, driven through the real rules --
 
+// v6 staging run: one flawless continuous run (21 clicks, 21 finds, one
+// hint spent in scene 3), so the settlement grade, accuracy, times and
+// hint counts in the four screenshots all agree with each other.
 const SCRIPT = [
-  // scene 1 (ends 2:41)
+  // scene 1 (ends 2:41): lanterns, sign and cat are the first three finds
   { t: 76, find: 'lanterns', panel: 0 },
-  { t: 84, find: 'noren', panel: 1 },
-  { t: 93, find: 'bowl', panel: 1 },
-  { t: 102, miss: { panel: 0, x: 196, y: 322 } },
+  { t: 84, find: 'sign', panel: 1 },
+  { t: 93, find: 'cat', panel: 1 },
   { t: 122, find: 'stool', panel: 0 },
-  { t: 131, find: 'cat', panel: 1 },
-  { t: 140, find: 'sign', panel: 0 },
+  { t: 131, find: 'noren', panel: 1 },
+  { t: 140, find: 'bowl', panel: 1 },
   { t: 161, find: 'awning', panel: 1 },
-  // scene 2 (ends 5:14): the chalkboard is found first, so the differences
-  // left for a viewer to test are the gull, the tower and the hero fish
+  // scene 2 (ends 5:14)
   { t: 251, find: 'chalk', panel: 1 },
   { t: 259, find: 'cratecol', panel: 1 },
   { t: 268, find: 'gull', panel: 1 },
@@ -861,7 +959,7 @@ const SCRIPT = [
   { t: 286, find: 'herofish', panel: 0 },
   { t: 295, find: 'reflect', panel: 0 },
   { t: 314, find: 'tower', panel: 1 },
-  // scene 3 (ends 7:12)
+  // scene 3 (ends 7:12): six finds, one hint on the last difference
   { t: 340, find: 'lamps', panel: 0 },
   { t: 352, find: 'headlight', panel: 0 },
   { t: 361, find: 'doorlight', panel: 1 },
@@ -893,28 +991,33 @@ function runScript(uptoIndex) {
 function stageShot(n) {
   state.frozen = true;
   if (n === 1) {
-    runScript(3); // three finds and the miss; clock reads 1:47 after the penalty
-    state.missFx.age = 0.15;
-    state.toast = null;
-    // Lens over the shelf bottles (ordinary props, no difference under the
-    // glass): magnification is demonstrated without hiding any difference
-    // or echo dot. No crosshair on the cover: one pointer per frame.
-    state.lens = { on: true, panel: 1, x: 140, y: 200 };
+    runScript(2); // scene 1: three finds (lanterns, sign, cat), 4 LEFT, 1:34
+    state.clock = 94;
+    if (state.toast) state.toast.age = 0.3;
+    state.missFx = null;
+    // Lens open over the noren curtain, an unfound difference: the glass
+    // magnifies the magenta curtain without covering any gold ring (the
+    // nearest ring centres are the lanterns and the cat, both clear).
+    state.lens = { on: true, panel: 1, x: 278, y: 200 };
     state.crosshair.on = false;
   } else if (n === 2) {
-    runScript(9); // second scene, second find just landed
+    runScript(8); // scene 2: two finds (800 board, orange crate), 5 LEFT, 4:20
     state.clock = 260;
     if (state.toast) state.toast.age = 0.3;
     state.missFx = null;
-    state.crosshair = { on: true, panel: 1, x: 360, y: 80 };
+    state.lens.on = false;
+    // keyboard cursor resting on the gull, the next difference to test
+    state.crosshair = { on: true, panel: 1, x: 132, y: 70 };
   } else if (n === 3) {
-    runScript(21); // hint spent on the last remaining difference
+    runScript(20); // scene 3: six finds, 1 LEFT, one hint spent, 6:44
     state.clock = 404;
     if (state.hintFx) state.hintFx.age = 0.4;
     state.toast = null;
     state.missFx = null;
+    state.lens.on = false;
+    state.crosshair.on = false;
   } else if (n === 4) {
-    runScript(SCRIPT.length - 1); // settlement
+    runScript(SCRIPT.length - 1); // settlement: 21/21 at 7:12, S grade
   }
 }
 

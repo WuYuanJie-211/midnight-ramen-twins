@@ -70,8 +70,10 @@ makeReadable(out);
 
 // Read the dossier back and refuse to hand in an oversized one: the gate
 // caps dossier.json at 1.5 MiB in total, screenshots included, and a local
-// run is the only place that number is visible before submitting.
-const DOSSIER_TOTAL_MAX = 1572864;
+// run is the only place that number is visible before submitting. v6 holds
+// a stricter 1.38 MiB line so the hand-in keeps at least 120 KiB of margin
+// under the gate cap.
+const DOSSIER_TOTAL_MAX = 1447034;
 if (dossierOk) {
   const dossierBytes = readFileSync(join(out, 'dossier.json')).length;
   if (dossierBytes > DOSSIER_TOTAL_MAX) {
@@ -79,6 +81,9 @@ if (dossierOk) {
     process.exitCode = 1;
   } else {
     const shots = readdirSync(join(out, 'screenshots')).filter((n) => !n.startsWith('.'));
-    console.log(`main.ts: handed in game/ + ${shots.length} screenshots; dossier.json ${dossierBytes} bytes (cap ${DOSSIER_TOTAL_MAX})`);
+    const shotSizes = shots
+      .map((n) => `${n}=${statSync(join(out, 'screenshots', n)).size}`)
+      .join(' ');
+    console.log(`main.ts: handed in game/ + ${shots.length} screenshots; dossier.json ${dossierBytes} bytes (cap ${DOSSIER_TOTAL_MAX}); ${shotSizes}`);
   }
 }

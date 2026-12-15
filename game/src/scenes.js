@@ -188,13 +188,13 @@ export const SCENES = [
     short: 'Ramen Stall',
     seed: 20261215,
     diffs: [
-      { id: 'lanterns', x: 30, y: 36, w: 240, h: 72, label: 'Lantern row: five become four' },
-      { id: 'cat', x: 424, y: 218, w: 96, h: 142, label: 'A cat appears on the counter' },
-      { id: 'noren', x: 176, y: 118, w: 204, h: 112, label: 'Noren curtain turns plum' },
-      { id: 'sign', x: 414, y: 84, w: 182, h: 80, label: 'Sign reads UDON, not RAMEN' },
-      { id: 'stool', x: 56, y: 296, w: 76, h: 112, label: 'A stool vanishes' },
-      { id: 'awning', x: 356, y: 20, w: 170, h: 52, label: 'Awning panel turns teal-green' },
-      { id: 'bowl', x: 246, y: 246, w: 104, h: 104, label: 'Bowl emblem grows' },
+      { id: 'lanterns', x: 30, y: 36, w: 240, h: 72, label: 'Lantern row: five become three', short: 'three lanterns' },
+      { id: 'cat', x: 424, y: 218, w: 96, h: 142, label: 'A cat appears on the counter', short: 'black cat' },
+      { id: 'noren', x: 176, y: 118, w: 204, h: 112, label: 'Noren curtain turns magenta', short: 'magenta noren' },
+      { id: 'sign', x: 414, y: 84, w: 182, h: 80, label: 'Sign reads UDON, not RAMEN', short: 'UDON sign' },
+      { id: 'stool', x: 56, y: 296, w: 76, h: 112, label: 'A stool vanishes', short: 'missing stool' },
+      { id: 'awning', x: 356, y: 20, w: 170, h: 52, label: 'Awning panel turns green', short: 'green awning' },
+      { id: 'bowl', x: 246, y: 246, w: 104, h: 104, label: 'Bowl emblem turns red and grows', short: 'red bowl emblem' },
     ],
   },
   {
@@ -203,13 +203,13 @@ export const SCENES = [
     short: 'Fish Market',
     seed: 20261216,
     diffs: [
-      { id: 'fishcount', x: 28, y: 258, w: 248, h: 76, label: 'Five fish become four' },
-      { id: 'gull', x: 80, y: 36, w: 104, h: 60, label: 'A gull lands on the awning' },
-      { id: 'cratecol', x: 296, y: 276, w: 164, h: 94, label: 'Crate turns rust-red' },
-      { id: 'chalk', x: 420, y: 96, w: 160, h: 110, label: 'Chalkboard: 300 becomes 800' },
-      { id: 'tower', x: 470, y: 222, w: 124, h: 166, label: 'Crate tower vanishes' },
-      { id: 'reflect', x: 146, y: 342, w: 204, h: 50, label: 'Ground reflection dries up' },
-      { id: 'herofish', x: 184, y: 160, w: 244, h: 88, label: 'Hero fish faces the other way' },
+      { id: 'fishcount', x: 28, y: 258, w: 248, h: 76, label: 'Five fish become three', short: 'three fish' },
+      { id: 'gull', x: 80, y: 36, w: 104, h: 60, label: 'A gull lands on the awning', short: 'gull' },
+      { id: 'cratecol', x: 296, y: 276, w: 164, h: 94, label: 'Crate turns orange', short: 'orange crate' },
+      { id: 'chalk', x: 420, y: 96, w: 160, h: 110, label: 'Chalkboard: 300 becomes 800', short: '800 board' },
+      { id: 'tower', x: 470, y: 222, w: 124, h: 166, label: 'Crate tower vanishes', short: 'missing tower' },
+      { id: 'reflect', x: 146, y: 336, w: 204, h: 58, label: 'An orange buoy appears', short: 'orange buoy' },
+      { id: 'herofish', x: 184, y: 160, w: 244, h: 88, label: 'Hero fish turns orange, faces left', short: 'orange hero fish' },
     ],
   },
   {
@@ -218,13 +218,13 @@ export const SCENES = [
     short: 'Tram Station',
     seed: 20261217,
     diffs: [
-      { id: 'lamps', x: 30, y: 40, w: 428, h: 64, label: 'Four lamps become three' },
-      { id: 'umbrella', x: 492, y: 232, w: 92, h: 168, label: 'A figure with an umbrella appears' },
-      { id: 'blind', x: 116, y: 126, w: 204, h: 50, label: 'Destination blind turns green' },
-      { id: 'linesign', x: 468, y: 26, w: 128, h: 104, label: 'LINE 3 becomes LINE 8' },
-      { id: 'headlight', x: 230, y: 220, w: 66, h: 66, label: 'Near headlight goes out' },
-      { id: 'doorlight', x: 336, y: 176, w: 112, h: 196, label: 'Tram door lights up' },
-      { id: 'clock', x: 492, y: 152, w: 88, h: 88, label: 'Station clock grows' },
+      { id: 'lamps', x: 30, y: 40, w: 428, h: 64, label: 'Four lamps become two', short: 'two lamps' },
+      { id: 'umbrella', x: 492, y: 232, w: 92, h: 168, label: 'A figure with an umbrella appears', short: 'umbrella figure' },
+      { id: 'blind', x: 116, y: 126, w: 204, h: 50, label: 'Destination blind turns green', short: 'green blind' },
+      { id: 'linesign', x: 468, y: 26, w: 128, h: 104, label: 'LINE 3 becomes LINE 8', short: 'LINE 8' },
+      { id: 'headlight', x: 196, y: 216, w: 140, h: 114, label: 'Headlight and its beam go out', short: 'dark headlight' },
+      { id: 'doorlight', x: 336, y: 176, w: 112, h: 196, label: 'Tram door lights up', short: 'lit door' },
+      { id: 'clock', x: 488, y: 148, w: 96, h: 96, label: 'Station clock turns yellow and grows', short: 'yellow clock' },
     ],
   },
 ];
@@ -259,12 +259,12 @@ export function drawLantern(ctx, cx, cy, lit) {
   ctx.lineTo(cx, cy - 24);
   ctx.stroke();
   if (!lit) return;
-  ctx.fillStyle = 'rgba(255,190,90,0.20)';
+  ctx.fillStyle = 'rgba(255,180,60,0.30)';
   disc(ctx, cx, cy, 30);
   const g = ctx.createLinearGradient(cx, cy - 24, cx, cy + 24);
-  g.addColorStop(0, '#ffd98a');
-  g.addColorStop(0.5, '#ffb45e');
-  g.addColorStop(1, '#f08a3c');
+  g.addColorStop(0, '#ffe082');
+  g.addColorStop(0.5, '#ffb300');
+  g.addColorStop(1, '#ff6d00');
   ctx.fillStyle = g;
   rr(ctx, cx - 15, cy - 24, 30, 48, 13);
   ctx.fill();
@@ -331,13 +331,15 @@ export function drawCat(ctx, cx, baseY) {
   disc(ctx, cx - 1, baseY - 88, 2.2);
 }
 
-export function drawBowlEmblem(ctx, cx, cy, r) {
-  ctx.fillStyle = '#f3e5c3';
+export function drawBowlEmblem(ctx, cx, cy, r, hot = false) {
+  // v6: the right panel swaps the whole emblem to a red disc with a white
+  // bowl, so the change reads as a whole-object recolor at thumbnail size.
+  ctx.fillStyle = hot ? '#d92b20' : '#f3e5c3';
   disc(ctx, cx, cy, r);
-  ctx.strokeStyle = '#b5524c';
-  ring(ctx, cx, cy, r - 3, 3);
+  ctx.strokeStyle = hot ? '#ffd54d' : '#b5524c';
+  ring(ctx, cx, cy, r - 3, 4);
   // bowl
-  ctx.fillStyle = '#31517d';
+  ctx.fillStyle = hot ? '#ffffff' : '#31517d';
   ctx.beginPath();
   ctx.arc(cx, cy + r * 0.08, r * 0.52, 0, Math.PI);
   ctx.closePath();
@@ -390,8 +392,8 @@ export function drawStool(ctx, cx, baseY) {
 
 export function paintRamen(ctx, scene, variant) {
   const boxes = scene.diffs;
-  // sky band + far rooftops
-  bandGradient(ctx, [[0, '#101a33'], [0.42, '#1c2a4d'], [0.72, '#2c3550'], [1, '#3a3348']]);
+  // sky band + far rooftops (v6: deeper night so the lit anchors pop)
+  bandGradient(ctx, [[0, '#060d24'], [0.42, '#12224d'], [0.72, '#1d2c52'], [1, '#2a2140']]);
   ctx.fillStyle = '#0d1426';
   const roofs = [[0, 96, 90], [84, 78, 70], [520, 84, 100], [452, 104, 74]];
   for (const [x, y, w] of roofs) {
@@ -412,9 +414,9 @@ export function paintRamen(ctx, scene, variant) {
     ctx.fillRect(x, y, 5, 7);
   }
   // stall back wall
-  ctx.fillStyle = '#4a3626';
+  ctx.fillStyle = '#3d2412';
   ctx.fillRect(14, 108, 592, 226);
-  ctx.fillStyle = '#5a4230';
+  ctx.fillStyle = '#57351d';
   for (let x = 14; x < 606; x += 37) ctx.fillRect(x, 108, 3, 226);
   ctx.fillStyle = 'rgba(255,190,100,0.10)';
   ctx.fillRect(14, 108, 592, 226);
@@ -435,7 +437,7 @@ export function paintRamen(ctx, scene, variant) {
     propBulb(ctx, x, y + 6, makeRng(scene.seed + i));
   }
   // awning panel (difference: colour)
-  const awn = variant === 1 ? '#2f9e77' : '#a83232';
+  const awn = variant === 1 ? '#0fbf7a' : '#e02a1e';
   ctx.fillStyle = awn;
   rr(ctx, 356, 20, 170, 44, 4);
   ctx.fill();
@@ -447,7 +449,8 @@ export function paintRamen(ctx, scene, variant) {
     ctx.arc(x + 8, 64, 8, 0, Math.PI);
     ctx.fill();
   }
-  // lantern row (difference: count, slot 4 empty on the right)
+  // lantern row (difference: count — v6 drops two lanterns, five become
+  // three, so the gap reads at thumbnail size)
   ctx.strokeStyle = 'rgba(15,12,10,0.85)';
   ctx.beginPath();
   ctx.moveTo(24, 40);
@@ -455,7 +458,7 @@ export function paintRamen(ctx, scene, variant) {
   ctx.stroke();
   const slots = [58, 104, 150, 196, 242];
   slots.forEach((cx, i) => {
-    if (variant === 1 && i === 3) {
+    if (variant === 1 && i >= 3) {
       ctx.strokeStyle = 'rgba(15,12,10,0.8)';
       ctx.beginPath();
       ctx.moveTo(cx, 40);
@@ -481,13 +484,13 @@ export function paintRamen(ctx, scene, variant) {
   ctx.lineWidth = 3;
   rr(ctx, 420, 90, 170, 68, 4);
   ctx.stroke();
-  ctx.fillStyle = '#f3e5c3';
-  ctx.font = '700 42px Georgia, serif';
+  ctx.fillStyle = '#ffd54d';
+  ctx.font = '700 46px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(variant === 1 ? 'UDON' : 'RAMEN', 505, 126);
-  // noren curtain (difference: colour)
-  const noren = variant === 1 ? '#8a4470' : '#24365e';
+  // noren curtain (difference: colour — deep blue becomes vivid magenta)
+  const noren = variant === 1 ? '#d81b7a' : '#1b3fae';
   ctx.fillStyle = shade(noren, 0.75);
   ctx.fillRect(176, 118, 204, 10);
   for (let i = 0; i < 3; i++) {
@@ -550,8 +553,8 @@ export function paintRamen(ctx, scene, variant) {
   ctx.fill();
   // cat (difference: appears on the right)
   if (variant === 1) drawCat(ctx, 472, 336);
-  // bowl emblem on the counter front (difference: grows)
-  drawBowlEmblem(ctx, 298, 298, variant === 1 ? 50 : 36);
+  // bowl emblem on the counter front (difference: turns red and grows)
+  drawBowlEmblem(ctx, 298, 298, variant === 1 ? 50 : 34, variant === 1);
   // stool (difference: vanishes on the right)
   if (variant === 0) drawStool(ctx, 94, 398);
   // under-counter crates and a wall lamp with hanging cloth (never differ)
@@ -690,13 +693,14 @@ export function drawCrateStack(ctx, x, y, w, levels, base) {
 
 export function paintFish(ctx, scene, variant) {
   const boxes = scene.diffs;
-  // dawn sky, sea, far boats
-  bandGradient(ctx, [[0, '#f7c489'], [0.3, '#f2d5a7'], [0.55, '#cfe0d8'], [1, '#8fa8a0']]);
+  // dawn sky, sea, far boats (v6: deeper dawn so the white gull and the
+  // orange anchors stand out)
+  bandGradient(ctx, [[0, '#ff8f3d'], [0.3, '#f7bd7a'], [0.55, '#b9d6c9'], [1, '#6f9186']]);
   ctx.fillStyle = '#ffe9b8';
   disc(ctx, 540, 58, 26);
   ctx.fillStyle = 'rgba(255,233,184,0.35)';
   disc(ctx, 540, 58, 44);
-  ctx.fillStyle = '#7d9aa5';
+  ctx.fillStyle = '#1f7a8c';
   ctx.fillRect(0, 150, PANEL_W, 46);
   ctx.fillStyle = 'rgba(255,255,255,0.35)';
   const rndSea = makeRng(scene.seed + 3);
@@ -721,9 +725,9 @@ export function paintFish(ctx, scene, variant) {
     ctx.fillStyle = '#3d4a55';
   }
   // market ground
-  ctx.fillStyle = '#5f6d68';
+  ctx.fillStyle = '#3c4a44';
   ctx.fillRect(0, 330, PANEL_W, 86);
-  ctx.fillStyle = '#6d7d76';
+  ctx.fillStyle = '#55665e';
   ctx.fillRect(0, 330, PANEL_W, 8);
   ctx.strokeStyle = 'rgba(30,40,38,0.35)';
   ctx.lineWidth = 2;
@@ -734,7 +738,7 @@ export function paintFish(ctx, scene, variant) {
     ctx.stroke();
   }
   // stall awning (gull perch)
-  ctx.fillStyle = '#b5524c';
+  ctx.fillStyle = '#d92b20';
   ctx.beginPath();
   ctx.moveTo(30, 96);
   ctx.lineTo(250, 84);
@@ -773,19 +777,21 @@ export function paintFish(ctx, scene, variant) {
   ctx.fillStyle = 'rgba(170,210,225,0.6)';
   const rndIce = makeRng(scene.seed + 11);
   for (let i = 0; i < 22; i++) disc(ctx, 196 + rndIce() * 228, 230 + rndIce() * 22, 3 + rndIce() * 3);
-  drawFish(ctx, 307, 212, 170, variant === 1, '#5b84a6');
+  // v6: the hero fish also swaps its whole body colour to orange, so the
+  // flip is a whole-object change, not just a mirror.
+  drawFish(ctx, 307, 212, 170, variant === 1, variant === 1 ? '#f2762e' : '#2f6fb2');
   ctx.fillStyle = '#2e4048';
   ctx.fillRect(186, 332, 248, 8);
   // chalkboard (difference: 300 -> 800)
-  ctx.fillStyle = '#26302c';
+  ctx.fillStyle = '#0f2e22';
   rr(ctx, 420, 96, 160, 110, 5);
   ctx.fill();
   ctx.strokeStyle = '#8a6d4f';
   ctx.lineWidth = 5;
   rr(ctx, 420, 96, 160, 110, 5);
   ctx.stroke();
-  ctx.fillStyle = '#f2ecd8';
-  ctx.font = '700 72px Georgia, serif';
+  ctx.fillStyle = variant === 1 ? '#ffd54d' : '#f2ecd8';
+  ctx.font = '700 76px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(variant === 1 ? '800' : '300', 500, 138);
@@ -828,18 +834,18 @@ export function paintFish(ctx, scene, variant) {
   rr(ctx, 42, 264, 224, 40, 5);
   ctx.fill();
   if (variant === 1) {
-    // the empty slot: a wide dark slot pressed into the ice (rounded
-    // rectangle, not a fish silhouette), so the change reads as a gap at
-    // thumbnail size
+    // v6: two fish are gone (five become three), so the empty slot is a
+    // wide dark trench pressed into the ice — a gap that reads at
+    // thumbnail size, not a fish silhouette.
     ctx.save();
     rr(ctx, 42, 264, 224, 40, 5);
     ctx.clip();
-    ctx.fillStyle = 'rgba(38,62,84,0.9)';
-    rr(ctx, 156, 266, 84, 44, 10);
+    ctx.fillStyle = 'rgba(24,48,72,0.95)';
+    rr(ctx, 176, 266, 90, 44, 10);
     ctx.fill();
     ctx.strokeStyle = 'rgba(140,175,205,0.8)';
     ctx.lineWidth = 2;
-    rr(ctx, 156, 266, 84, 44, 10);
+    rr(ctx, 176, 266, 90, 44, 10);
     ctx.stroke();
     ctx.restore();
   }
@@ -853,11 +859,11 @@ export function paintFish(ctx, scene, variant) {
   ctx.stroke();
   const crateSlots = [66, 110, 154, 198, 242];
   crateSlots.forEach((fx, i) => {
-    if (variant === 1 && i === 3) return;
-    drawFish(ctx, fx, 286, 40, false, i % 2 ? '#5b84a6' : '#4a7295');
+    if (variant === 1 && i >= 3) return;
+    drawFish(ctx, fx, 286, 40, false, i % 2 ? '#2f6fb2' : '#1f5fa8');
   });
   // big crate (difference: colour)
-  const crateCol = variant === 1 ? '#dd7f47' : '#226b6b';
+  const crateCol = variant === 1 ? '#f2762e' : '#0e7c86';
   ctx.fillStyle = crateCol;
   rr(ctx, 296, 276, 164, 94, 6);
   ctx.fill();
@@ -875,22 +881,42 @@ export function paintFish(ctx, scene, variant) {
   ctx.fillRect(302, 276, 152, 10);
   drawFish(ctx, 340, 282, 40, false, '#9db8c4');
   drawFish(ctx, 412, 282, 40, true, '#86aebf');
-  // ground reflection (difference: dries up on the right)
+  // ground spot (difference: v6 replaces the faint reflection with a
+  // whole object — a big orange life buoy lying on the wet ground)
+  ctx.fillStyle = 'rgba(190,225,240,0.45)';
+  ctx.beginPath();
+  ctx.ellipse(220, 368, 84, 20, 0, 0, Math.PI * 2);
+  ctx.fill();
   if (variant === 0) {
-    ctx.fillStyle = 'rgba(190,225,240,0.5)';
-    ctx.beginPath();
-    ctx.ellipse(248, 367, 100, 22, 0, 0, Math.PI * 2);
-    ctx.fill();
     ctx.fillStyle = 'rgba(255,240,200,0.55)';
-    for (let i = 0; i < 5; i++) ctx.fillRect(180 + i * 34, 360 + (i % 2) * 8, 22, 4);
+    for (let i = 0; i < 5; i++) ctx.fillRect(160 + i * 30, 362 + (i % 2) * 8, 20, 4);
     ctx.fillStyle = 'rgba(255,255,255,0.5)';
     ctx.beginPath();
-    ctx.ellipse(248, 362, 60, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(220, 364, 52, 9, 0, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    ctx.fillStyle = 'rgba(40,52,50,0.35)';
+    // life buoy: orange ring with white straps, dark outline
+    ctx.fillStyle = '#f2762e';
     ctx.beginPath();
-    ctx.ellipse(248, 367, 100, 22, 0, 0, Math.PI * 2);
+    ctx.ellipse(220, 366, 66, 27, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#7a3b1e';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(220, 366, 66, 27, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(220, 366, 66, 27, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = '#ffffff';
+    for (const dx of [-52, -18, 18, 52]) {
+      ctx.fillRect(220 + dx - 6, 366 - 28, 12, 56);
+    }
+    ctx.restore();
+    ctx.fillStyle = '#3c4a44';
+    ctx.beginPath();
+    ctx.ellipse(220, 366, 26, 9, 0, 0, Math.PI * 2);
     ctx.fill();
   }
   // buckets and rope coils (never differ)
@@ -985,10 +1011,10 @@ export function drawUmbrellaFigure(ctx, cx, baseY) {
   }
 }
 
-export function drawClock(ctx, cx, cy, r) {
+export function drawClock(ctx, cx, cy, r, face = '#e9eef4') {
   ctx.fillStyle = '#10182c';
   disc(ctx, cx, cy, r + 4);
-  ctx.fillStyle = '#e9eef4';
+  ctx.fillStyle = face;
   disc(ctx, cx, cy, r);
   ctx.strokeStyle = '#39424f';
   ctx.lineWidth = 2;
@@ -1016,8 +1042,8 @@ export function drawClock(ctx, cx, cy, r) {
 
 export function paintTram(ctx, scene, variant) {
   const boxes = scene.diffs;
-  // night sky and far city
-  bandGradient(ctx, [[0, '#0d1526'], [0.45, '#16223d'], [0.75, '#1e2c47'], [1, '#26334d']]);
+  // night sky and far city (v6: deeper night, brighter tram)
+  bandGradient(ctx, [[0, '#050b1d'], [0.45, '#0d1c3d'], [0.75, '#16294d'], [1, '#1d2c4d']]);
   ctx.fillStyle = '#0a101f';
   const rndCity = makeRng(scene.seed + 5);
   for (let i = 0; i < 9; i++) {
@@ -1039,13 +1065,13 @@ export function paintTram(ctx, scene, variant) {
   ctx.moveTo(0, 104);
   ctx.lineTo(620, 98);
   ctx.stroke();
-  // lamp gantry (difference: count, lamp 4 dark on the right)
+  // lamp gantry (difference: count — v6 darkens two lamps, four become two)
   ctx.fillStyle = '#0d1220';
   ctx.fillRect(20, 52, 470, 7);
   ctx.fillRect(28, 52, 7, 120);
   const lampX = [70, 190, 310, 430];
   lampX.forEach((lx, i) => {
-    const lit = !(variant === 1 && i === 3);
+    const lit = !(variant === 1 && i >= 2);
     ctx.strokeStyle = '#0d1220';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -1081,18 +1107,19 @@ export function paintTram(ctx, scene, variant) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('LINE', 532, 52);
-  ctx.font = '700 76px Arial, sans-serif';
+  ctx.fillStyle = '#d92b20';
+  ctx.font = '700 80px Arial, sans-serif';
   ctx.fillText(variant === 1 ? '8' : '3', 532, 100);
-  // tram body
-  ctx.fillStyle = '#274b6d';
+  // tram body (v6: vivid blue with a red stripe)
+  ctx.fillStyle = '#1f6fb2';
   rr(ctx, 56, 120, 416, 252, 14);
   ctx.fill();
-  ctx.fillStyle = '#31597f';
+  ctx.fillStyle = '#2f8fd0';
   rr(ctx, 56, 120, 416, 60, 14);
   ctx.fill();
-  ctx.fillStyle = '#1d3a57';
+  ctx.fillStyle = '#14405f';
   ctx.fillRect(56, 356, 416, 16);
-  ctx.fillStyle = '#2f9e77';
+  ctx.fillStyle = '#e02a1e';
   ctx.fillRect(56, 302, 416, 14);
   ctx.fillStyle = '#16283d';
   ctx.fillRect(56, 372, 416, 8);
@@ -1107,7 +1134,7 @@ export function paintTram(ctx, scene, variant) {
   ctx.lineTo(306, 112);
   ctx.stroke();
   // destination blind (difference: colour)
-  const blind = variant === 1 ? '#1f7a4d' : '#f0b84a';
+  const blind = variant === 1 ? '#12b76a' : '#ffb300';
   ctx.fillStyle = blind;
   rr(ctx, 116, 126, 204, 50, 5);
   ctx.fill();
@@ -1162,19 +1189,32 @@ export function paintTram(ctx, scene, variant) {
     ctx.lineTo(384, 220);
     ctx.stroke();
   }
-  // headlight (difference: goes out on the right)
+  // headlight (difference: v6 — the whole light beam goes out with the
+  // lamp, so the change is a large bright cone, not a small disc)
   if (variant === 0) {
-    ctx.fillStyle = 'rgba(255,240,190,0.22)';
+    ctx.fillStyle = 'rgba(255,236,170,0.35)';
+    ctx.beginPath();
+    ctx.moveTo(250, 262);
+    ctx.lineTo(276, 262);
+    ctx.lineTo(326, 322);
+    ctx.lineTo(200, 322);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,240,190,0.4)';
+    ctx.beginPath();
+    ctx.ellipse(263, 320, 54, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,240,190,0.30)';
     disc(ctx, 263, 253, 30);
     ctx.fillStyle = '#fff3c4';
-    disc(ctx, 263, 253, 17);
+    disc(ctx, 263, 253, 18);
     ctx.fillStyle = '#ffffff';
-    disc(ctx, 263, 253, 9);
+    disc(ctx, 263, 253, 10);
   } else {
-    ctx.fillStyle = '#1a2c44';
-    disc(ctx, 263, 253, 17);
+    ctx.fillStyle = '#101c30';
+    disc(ctx, 263, 253, 18);
     ctx.strokeStyle = '#39466a';
-    ring(ctx, 263, 253, 17, 2.4);
+    ring(ctx, 263, 253, 18, 2.4);
   }
   ctx.fillStyle = '#b5524c';
   disc(ctx, 120, 330, 7);
@@ -1211,10 +1251,10 @@ export function paintTram(ctx, scene, variant) {
   ctx.fillRect(22, 306, 30, 6);
   ctx.fillStyle = '#b5524c';
   disc(ctx, 37, 330, 6);
-  // station clock (difference: grows)
+  // station clock (difference: turns yellow and grows)
   ctx.fillStyle = '#0d1220';
   ctx.fillRect(532, 118, 7, 48);
-  drawClock(ctx, 536, 196, variant === 1 ? 39 : 30);
+  drawClock(ctx, 536, 196, variant === 1 ? 42 : 30, variant === 1 ? '#ffd54d' : '#e9eef4');
   // umbrella figure (difference: appears on the right). A pale wash behind
   // the spot (both panels) keeps the dark silhouette readable.
   ctx.fillStyle = 'rgba(160,200,240,0.10)';
